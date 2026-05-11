@@ -107,32 +107,6 @@ namespace ElevatorSchedule.Controllers
                 }
                 await Task.Delay(100, cancellationTokenSource.Token);
             }
-
-            //    while (true)
-            //    {
-            //        if (elevatorRequests.Count > 0)
-            //        {
-            //            var request = elevatorRequests.Dequeue();
-
-            //            RequestAllocation(request, out int elevatorIndex);
-            //            if (request.Item2 == Status.Up)
-            //            {
-            //                ElevatorController.elevators[elevatorIndex].UpStairs.Enqueue(request.Item1, request.Item1);
-            //            }
-            //            else if(request.Item2 == Status.Down)
-            //            {
-            //                ElevatorController.elevators[elevatorIndex].DownStairs.Enqueue(request.Item1, 20 - request.Item1);
-            //            }
-            //            if (ElevatorController.elevators[elevatorIndex].ElevatorStatus == Status.Idle)
-            //            {
-            //                ElevatorController.elevators[elevatorIndex].ElevatorStatus = request.Item2;
-            //                autoResetEvents[elevatorIndex].Set();
-            //                ElevatorController.autoResetEventIn.Set();
-            //                ElevatorController.autoResetEventOut.Set();
-            //            }
-            //        }
-            //        await Task.Delay(100); // Adjust the delay as needed
-            //    }
         }
 
         public static int EstimateCost(this Elevator elevator, (int, Status) request)
