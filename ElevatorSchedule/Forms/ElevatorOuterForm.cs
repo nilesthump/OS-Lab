@@ -82,47 +82,47 @@ namespace ElevatorSchedule.Forms
             if (ElevatorController.elevators[0].ElevatorDoorStatus == DoorStatus.Open
                 && ElevatorController.elevators[0].CurrentFloor == currentFloor.Id)
             {
-                pictureElevator1Box.Load("../../Resources/ElevatorOuterOpen.jpg");
+                pictureElevator1Box.Load("/ElevatorSchedule/ElevatorSchedule/Resources/ElevatorOuterOpen.jpg");
             }
             else
             {
-                pictureElevator1Box.Load("../../Resources/ElevatorOuterClose.jpg");
+                pictureElevator1Box.Load("/ElevatorSchedule/ElevatorSchedule/Resources/ElevatorOuterClose.jpg");
             }
             if (ElevatorController.elevators[1].ElevatorDoorStatus == DoorStatus.Open
                 && ElevatorController.elevators[1].CurrentFloor == currentFloor.Id)
             {
-                pictureElevator2Box.Load("../../Resources/ElevatorOuterOpen.jpg");
+                pictureElevator2Box.Load("/ElevatorSchedule/ElevatorSchedule/Resources/ElevatorOuterOpen.jpg");
             }
             else
             {
-                pictureElevator2Box.Load("../../Resources/ElevatorOuterClose.jpg");
+                pictureElevator2Box.Load("/ElevatorSchedule/ElevatorSchedule/Resources/ElevatorOuterClose.jpg");
             }
             if (ElevatorController.elevators[2].ElevatorDoorStatus == DoorStatus.Open
                 && ElevatorController.elevators[2].CurrentFloor == currentFloor.Id)
             {
-                pictureElevator3Box.Load("../../Resources/ElevatorOuterOpen.jpg");
+                pictureElevator3Box.Load("/ElevatorSchedule/ElevatorSchedule/Resources/ElevatorOuterOpen.jpg");
             }
             else
             {
-                pictureElevator3Box.Load("../../Resources/ElevatorOuterClose.jpg");
+                pictureElevator3Box.Load("/ElevatorSchedule/ElevatorSchedule/Resources/ElevatorOuterClose.jpg");
             }
             if (ElevatorController.elevators[3].ElevatorDoorStatus == DoorStatus.Open
                 && ElevatorController.elevators[3].CurrentFloor == currentFloor.Id)
             {
-                pictureElevator4Box.Load("../../Resources/ElevatorOuterOpen.jpg");
+                pictureElevator4Box.Load("/ElevatorSchedule/ElevatorSchedule/Resources/ElevatorOuterOpen.jpg");
             }
             else
             {
-                pictureElevator4Box.Load("../../Resources/ElevatorOuterClose.jpg");
+                pictureElevator4Box.Load("/ElevatorSchedule/ElevatorSchedule/Resources/ElevatorOuterClose.jpg");
             }
             if (ElevatorController.elevators[4].ElevatorDoorStatus == DoorStatus.Open
                 && ElevatorController.elevators[4].CurrentFloor == currentFloor.Id)
             {
-                pictureElevator5Box.Load("../../Resources/ElevatorOuterOpen.jpg");
+                pictureElevator5Box.Load("/ElevatorSchedule/ElevatorSchedule/Resources/ElevatorOuterOpen.jpg");
             }
             else
             {
-                pictureElevator5Box.Load("../../Resources/ElevatorOuterClose.jpg");
+                pictureElevator5Box.Load("/ElevatorSchedule/ElevatorSchedule/Resources/ElevatorOuterClose.jpg");
             }
             #endregion
 

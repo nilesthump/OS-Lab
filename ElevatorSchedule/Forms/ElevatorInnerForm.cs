@@ -61,11 +61,11 @@ namespace ElevatorSchedule.Forms
         {
             if (currentElevator.ElevatorDoorStatus == DoorStatus.Open)
             {
-                pictureElevatorStatusBox.Load("../../Resources/ElevatorInnerOpen.jpg");
+                pictureElevatorStatusBox.Load("/ElevatorSchedule/ElevatorSchedule/Resources/ElevatorInnerOpen.jpg");
             }
             else
             {
-                pictureElevatorStatusBox.Load("../../Resources/ElevatorInnerClose.jpg");
+                pictureElevatorStatusBox.Load("/ElevatorSchedule/ElevatorSchedule/Resources/ElevatorInnerClose.jpg");
             }
             labelFloor.Text = (currentElevator.IsFatal ? "⚠" : "")
                 + currentElevator.CurrentFloor.ToString()
