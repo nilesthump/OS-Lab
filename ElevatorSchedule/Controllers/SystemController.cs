@@ -149,15 +149,14 @@ namespace ElevatorSchedule.Controllers
                                 t <= elevator.CurrentFloor
                                 && t >= request.Item1));
 
-                            return stops * ElevatorController.delayTime;
+                            return (stops + Math.Abs(elevator.CurrentFloor - request.Item1)) * ElevatorController.delayTime;
                         }
                         else
                         {
-                            int extension = Math.Abs(request.Item1 - furthest);
                             int stops = (elevator.ElevatorStatus == Status.Up
                                 ? elevator.UpStairs.Count(t => t >= elevator.CurrentFloor)
                                 : elevator.DownStairs.Count(t => t <= elevator.CurrentFloor));
-                            return (extension + stops) * ElevatorController.delayTime;
+                            return (Math.Abs(elevator.CurrentFloor - request.Item1) + stops) * ElevatorController.delayTime;
                         }
                     }
                 }
@@ -169,26 +168,6 @@ namespace ElevatorSchedule.Controllers
                 int fromEndToRequest = Math.Abs(furthestNow - request.Item1);
                 int totalStops = elevator.UpStairs.Count + elevator.DownStairs.Count;
                 return (toEnd + fromEndToRequest + totalStops) * ElevatorController.delayTime;
-            }
-        }
-
-        public static void RequestAllocation((int, Status) request, out int index)
-        {
-            // Implement the logic to allocate an elevator based on the request
-            // This could involve checking the current status of each elevator and determining which one is best suited to handle the request
-            index = 0;
-            int minScore = int.MaxValue;
-            for (int i = 0; i < ElevatorController.elevators.Count; ++i)
-            {
-                // Implement logic to determine the best elevator
-                int score = ElevatorController.elevators[i].EstimateCost(request);
-                if (score < minScore && 
-                    (elevatorWorkThreads[i].ThreadState == ThreadState.Running
-                    || elevatorWorkThreads[i].ThreadState == ThreadState.WaitSleepJoin))
-                {
-                    minScore = score;
-                    index = i;
-                }
             }
         }
 
@@ -268,6 +247,22 @@ namespace ElevatorSchedule.Controllers
                     if (bestElevator != elevator && bestCost < thisCost - ElevatorController.delayTime)
                     {
                         toRelease.Add(requestId);
+                        if (request.RequestFloor.FloorStatus == Status.Up)
+                        {
+                            elevator.ExternalUpStairs.Remove(request.RequestFloor.Id);
+                            if (!elevator.InternalUpStairs.Contains(request.RequestFloor.Id))
+                            {
+                                elevator.UpStairs.Remove(request.RequestFloor.Id);
+                            }
+                        }
+                        else
+                        {
+                            elevator.ExternalDownStairs.Remove(request.RequestFloor.Id);
+                            if (!elevator.InternalDownStairs.Contains(request.RequestFloor.Id))
+                            {
+                                elevator.DownStairs.Remove(request.RequestFloor.Id);
+                            }
+                        }
                         ReassignRequest(requestId, bestElevator.Id);
                     }
                 }

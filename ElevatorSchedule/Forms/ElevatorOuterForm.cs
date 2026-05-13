@@ -217,7 +217,7 @@ namespace ElevatorSchedule.Forms
             {
                 currentFloor.FloorStatus = Status.UpAndDown;
             }
-            SystemController.incomingQueue.Enqueue(new ExternalRequest(new Floor(currentFloor.Id) { FloorStatus = status }));
+            SystemController.AddExternalRequest(new Floor(currentFloor.Id) { FloorStatus = status});
             await ButtonSet(status);
         }
 
