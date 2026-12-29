@@ -1,0 +1,19 @@
+[package]
+name = "traffic-sim"
+version = "1.0.0"
+edition = "2021"
+description = "Urban traffic simulation lab"
+license = "MIT"
+default-run = "traffic-sim"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+traffic-engine = { path = "../engine" }
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]

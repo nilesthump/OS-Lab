@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>交通仿真 · OS-Lab</title>
+  <link rel="icon" href="logo.svg">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="main.js"></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol viewBox="0 0 24 24" id="i-help"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3q-1 .5-1 2M12 17v.1"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-right"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-back"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-chevron"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-prev"><path d="m15 5-7 7 7 7"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-close"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-check"><path d="m5 12 5 5 9-10"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-plus"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-refresh"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-shuffle"><path d="M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3q2 0 4-3m4-6q2-3 4-3h3m-3-3 3 3-3 3"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-grid"><rect x="3" y="3" width="7" height="7" rx="1.3"/><rect x="14" y="3" width="7" height="7" rx="1.3"/><rect x="3" y="14" width="7" height="7" rx="1.3"/><rect x="14" y="14" width="7" height="7" rx="1.3"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-map"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-expand"><path d="M4 9V4h5M15 4h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-minimize"><path d="M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-play"><path d="M6 4v16l13-8z" fill="currentColor"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-pause"><path d="M8 5v14M16 5v14" stroke-width="3.2"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-step"><path d="M5 5v14l9-7z" fill="currentColor"/><path d="M19 5v14" stroke-width="2.5"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-bin"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-straight"><path d="M12 21V3m-6 6 6-6 6 6"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-turn-l"><path d="M18 21v-7a6 6 0 0 0-6-6H4m5-5L4 8l5 5"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-turn-r"><path d="M6 21v-7a6 6 0 0 1 6-6h8m-5-5 5 5-5 5"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-clock"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-car"><path d="M3 17v-5l2-2 2-5h10l2 5 2 2v5zM5 10h14M6 17v2m12-2v2M6 14h2m8 0h2"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-beacon"><path d="M5 18v-4a7 7 0 1 1 14 0v4M3 21h18M12 2v1M3 5l2 2m16-2-2 2M9 14q0-3 3-3"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-person"><circle cx="14" cy="4" r="2"/><path d="m6 13 2-4 5-1 3 4 4 1M13 8l-2 6 4 3 1 5M11 14l-2 5-5 2"/></symbol>
+  </svg>
+  <header>
+    <div class="wrap bar">
+      <button class="brand" id="brand" title="返回场景选择"><img src="logo.svg" alt="">交通仿真</button>
+      <div class="crumb" hidden><button id="home-link">场景选择</button><svg><use href="#i-chevron"/></svg><b id="scene-name"></b></div>
+      <div class="steps" hidden><span id="edit-step"><i>1</i>车辆配置</span><em></em><span id="run-step"><i>2</i>模拟观察</span></div>
+      <button class="quiet" id="help"><svg><use href="#i-help"/></svg>规则说明</button>
+    </div>
+  </header>
+  <main id="lobby">
+    <div class="intro">
+      <h1>选择仿真场景</h1>
+      <p>配置各方向的车流队列，观察车辆与行人如何通过路口。</p>
+    </div>
+    <div id="scenes"></div>
+  </main>
+  <main class="wrap" id="junction" hidden>
+    <section class="card monitor">
+      <div class="mapbar">
+        <div class="tag" id="status">配置预览</div>
+        <time id="timer" hidden>00:00.00</time>
+        <div id="modes" class="segments">
+          <button id="top-view" aria-pressed="true"><svg><use href="#i-map"/></svg>俯视图</button>
+          <button id="four-view" aria-pressed="false"><svg><use href="#i-grid"/></svg>四向图</button>
+        </div>
+      </div>
+      <div id="visual">
+        <canvas id="overhead" aria-label="十字路口俯视图"></canvas>
+        <div id="feeds" hidden></div>
+      </div>
+      <div class="legend">
+        <span><i class="mini-car"></i>普通车</span><span><i class="mini-car special"></i>特种车</span>
+        <span><b></b>正常行人</span><span><b></b>闯红灯行人</span>
+      </div>
+    </section>
+    <section class="card sidebar" id="setup">
+      <div class="row section-head">
+        <h2>车辆队列</h2>
+        <div class="row"><button class="quiet" id="clear" title="清空全部车道">清空</button><button class="link" id="shuffle"><svg><use href="#i-shuffle"/></svg>随机生成</button></div>
+      </div>
+      <div class="approaches segments" id="approaches" role="group" aria-label="选择车辆来向"></div>
+      <div id="lanes"></div>
+      <div id="vehicle-edit">
+        <div class="row edit-title">
+          <h3 id="car-title"></h3>
+          <div class="row actions">
+            <button class="mini" id="earlier" aria-label="前移一位" title="前移一位"><svg><use href="#i-prev"/></svg></button>
+            <button class="mini" id="later" aria-label="后移一位" title="后移一位"><svg><use href="#i-chevron"/></svg></button>
+            <button class="mini" id="remove" title="删除该车辆" aria-label="删除该车辆"><svg><use href="#i-bin"/></svg></button>
+          </div>
+        </div>
+        <div class="choices" id="types" role="group" aria-label="车辆类型">
+          <button data-special="false"><svg><use href="#i-car"/></svg>普通车</button>
+          <button data-special="true"><svg><use href="#i-beacon"/></svg>特种车 <small>1.5×</small></button>
+        </div>
+        <div class="choices" id="turns" role="group" aria-label="行驶方向">
+          <button data-turn="left"><svg><use href="#i-turn-l"/></svg>左转</button>
+          <button data-turn="straight"><svg><use href="#i-straight"/></svg>直行</button>
+          <button data-turn="right"><svg><use href="#i-turn-r"/></svg>右转</button>
+        </div>
+      </div>
+      <p id="empty" hidden>点击车道旁的 ＋ 添加车辆</p>
+      <div class="footer">
+        <div class="row totals"><span>四向共 <b id="total"></b> 辆</span><span>含 <b id="special-total"></b> 辆特种车</span></div>
+        <button class="primary" id="start"><svg><use href="#i-play"/></svg>开始观察</button>
+      </div>
+    </section>
+    <section class="card sidebar" id="observe" hidden>
+      <div id="progress">
+        <div class="row"><h2 id="progress-title">通行进度</h2><span id="percent"></span></div>
+        <div class="row large-numbers"><div><b id="passed"></b> / <span id="fleet"></span> 辆</div><span id="elapsed"></span></div>
+        <div class="track"><div id="fill"></div></div>
+      </div>
+      <div id="signals">
+        <div class="row"><h3>路口信号</h3><span id="remaining"></span></div>
+        <table><thead><tr><th>来向</th><th>车行灯</th><th>人行灯</th><th>待通过</th></tr></thead><tbody></tbody></table>
+      </div>
+      <div id="people">
+        <h3>人车通行统计</h3>
+        <div class="metrics">
+          <div><span>进入横道</span><strong id="walkers">0</strong> 人</div>
+          <div><span>行人闯红</span><strong id="jaywalkers">0</strong> 人</div>
+          <div><span>车辆让行</span><strong id="yields">0</strong> 次</div>
+        </div>
+      </div>
+      <div class="footer">
+        <div class="row" id="speed-row">
+          <span>仿真速度</span>
+          <div class="segments" id="speed"><button data-speed="1">1×</button><button data-speed="2">2×</button><button data-speed="4">4×</button><button data-speed="8">8×</button></div>
+        </div>
+        <div class="row run-buttons">
+          <button id="edit" class="outline"><svg><use href="#i-back"/></svg>调整队列</button>
+          <button id="step" class="outline" title="推进 0.05 秒" aria-label="单步前进" hidden><svg><use href="#i-step"/></svg></button>
+          <button id="toggle" class="primary"></button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <dialog id="guide">
+    <div class="row"><h2>十字路口通行规则</h2><button class="mini dismiss" aria-label="关闭"><svg><use href="#i-close"/></svg></button></div>
+    <h3>排队与转向</h3>
+    <p>先选择来向，再点击车辆编辑。每条车道从左到右按车头到车尾排列，数字是排队顺序。每个方向有两条进口道，内侧可直行或左转，外侧可直行或右转。点击左右箭头可改变排队顺序。</p>
+    <h3>信号与让行</h3>
+    <p>车辆靠右行驶，同一来向共用红黄绿灯。左转车可进入待行区，需让对向直行车先行。红灯右转和特种车越红灯都要先确认相关横道无人、行驶路径无冲突。特种车自由行驶速度为普通车的 1.5 倍。</p>
+    <h3>行人优先</h3>
+    <p>人行灯只有红、绿两色。黄色为正常行人，红色为闯红灯行人。所有车辆都要礼让行人。统计中的闯红人数计入进入横道的总人数。</p>
+    <h3>模拟观察</h3>
+    <p>可切换俯视图与四向图，点击任一方向放大。暂停后可按步推进。全部车辆通过后自动结束。再次观察沿用同一组车流与随机种子。</p>
+  </dialog>
+  <dialog id="confirm">
+    <h2></h2><p></p><div class="row"><button class="outline dismiss">取消</button><button id="accept" class="primary">确认</button></div>
+  </dialog>
+  <div role="status" id="toast" hidden></div>
+</body>
+</html>
