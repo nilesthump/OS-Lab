@@ -143,6 +143,7 @@ export function conflicts(list) {
     accept:'保留两者'});
 }
 const shortcuts=[
+  ['新窗口','Ctrl + Alt + N'],['跨窗口移动','拖到另一窗口的文件区'],
   ['新建文本文件','Ctrl + N'],['新建文件夹','Ctrl + Shift + N'],
   ['搜索当前目录及子目录','Ctrl + F'],['输入路径','Ctrl + L'],
   ['连续多选','Shift + 单击'],['单独多选','Ctrl + 单击'],

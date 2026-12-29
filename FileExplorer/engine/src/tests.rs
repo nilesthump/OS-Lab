@@ -31,6 +31,7 @@ impl Drop for Scratch {
 }
 fn run(v: &mut Volume, operation: Operation) -> Result<Answer> {
     v.execute(Request {
+        version: None,
         revision: None,
         auto: true,
         operation,
@@ -103,6 +104,7 @@ fn stale_command_and_failed_catalogue_commit_leave_the_saved_original() {
     };
     assert!(fs
         .execute(Request {
+            version: None,
             revision: Some(0),
             auto: true,
             operation: op()
@@ -206,6 +208,7 @@ fn reserved_extensions_and_dotfiles_keep_their_suffix_on_conflict() {
         let before = v.index.revision;
         let response = v
             .execute(Request {
+                version: None,
                 revision: Some(before),
                 auto: false,
                 operation: make(),

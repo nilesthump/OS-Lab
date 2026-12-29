@@ -55,6 +55,8 @@ kbd{font:12px/1.45 "Segoe UI",Arial,sans-serif;white-space:nowrap;color:var(--di
 .brand{display:flex;align-items:center;gap:11px;padding-left:var(--pad);color:#18213e;letter-spacing:.3px;font-size:18px}
 .navigation{padding:0 var(--pad) 0 calc(var(--pad) - 6px);gap:3px}
 .navigation .icon:disabled{opacity:.3}
+.window-button{flex:none;height:38px;gap:7px;padding:0 13px;margin-right:7px;border:1px solid #dddff8;color:#4c46be;background:#f5f5ff;font-weight:550}
+.window-button:enabled:hover{border-color:#c9c5f3;background:#edecff}
 .search,.address{border:1px solid #e3e8f1;border-radius:10px;height:40px;background:#f7f9fc;gap:9px;min-width:0}
 .search{flex:0 1 clamp(205px,20vw,350px);margin:0 8px 0 12px;padding:0 10px 0 13px;color:var(--dim)}
 .search input,.address input{flex:1;color:#20293d}
@@ -177,6 +179,10 @@ h1{font-size:23px;letter-spacing:.3px;line-height:1.45;text-overflow:ellipsis;ov
 .identity h3,.multi h3{font-weight:650;font-size:17px}
 #meta,.multi p,.muted{font-size:13px;color:var(--dim);margin-top:4px}
 #changed{display:block;width:8px;height:8px;border-radius:50%;background:#ea902b}
+.draft-notice{flex:none;display:flex;align-items:flex-start;gap:9px;padding:10px 12px;margin:0 0 13px;background:#fff6e5;color:#855414;border:1px solid #f3deae;border-radius:10px;font-size:13px;line-height:1.6}
+.draft-notice .glyph{color:#b97a19;margin-top:1px}
+.draft-notice button{font-weight:600;color:#824810;text-decoration:underline;text-underline-offset:3px}
+.draft-notice button:enabled:hover{color:#643406;background:none}
 .paper,.entries{background:#fff;box-shadow:0 2px 5px #1f366005;border-radius:12px;border:1px solid #e3e7f0}
 .paper{flex:1;min-height:140px;padding:clamp(16px,1.5vw,26px);overflow:auto;cursor:text}
 .paper.source{padding:0;overflow:hidden;border-color:#958eec;box-shadow:0 0 0 3px #b3aaff2e}
@@ -290,3 +296,7 @@ h2{font-size:19px;font-weight:650}
   .item{min-height:46px}
   .summary{min-height:41px}
 }
+
+.item[draggable=true]{-webkit-user-drag:element;user-select:none}
+.main.drop-target{outline:2px dashed var(--accent);outline-offset:-5px;background:#f5f4ff}
+.drag-count{position:fixed;left:0;top:0;pointer-events:none;padding:9px 18px;border-radius:9px;background:var(--accent);color:white;font-weight:600}

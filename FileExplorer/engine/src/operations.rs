@@ -12,7 +12,7 @@ const SLOT: Id = 65_536;
 // handles scoped to their archive, never real entries in the catalogue.
 impl Volume {
     pub(super) fn view(&mut self) -> Result<State> {
-        let mut state = self.index.view();
+        let mut state = self.index.view(self.seq, self.clipboard.clone());
         for zip in self
             .index
             .items
@@ -59,7 +59,16 @@ impl Volume {
 }
 
 impl Catalog {
-    fn roots(&self, ids: Vec<Id>) -> Result<Vec<Id>> {
+    pub(super) fn live_source(&self, id: Id) -> bool {
+        let owner = if id < 0 {
+            id.saturating_neg() / SLOT
+        } else {
+            id
+        };
+        self.active(owner).is_ok()
+    }
+
+    pub(super) fn roots(&self, ids: Vec<Id>) -> Result<Vec<Id>> {
         if ids.is_empty() {
             return Err("请先选择项目".into());
         }
@@ -341,6 +350,14 @@ impl Transaction {
                     self.store(id, archive::pack(&[], self.free()?)?)
                 }
                 Ok(vec![id])
+            }
+            SaveAs {
+                parent,
+                name,
+                content,
+            } => {
+                let id = self.create(parent, Kind::File, &name)?;
+                self.apply(Write { id, content })
             }
             Write { id, content } => {
                 let file = self.index.active(id)?;

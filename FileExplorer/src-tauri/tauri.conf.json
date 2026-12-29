@@ -9,9 +9,11 @@
     "windows": [
       {
         "title": "文件资源管理器 · OS-Lab",
+        "create": false,
         "width": 1380, "height": 880,
         "minWidth": 1060, "minHeight": 680,
         "center": true,
+        "dragDropEnabled": false,
         "resizable": true,
         "backgroundColor": "#f5f6f9"
       }

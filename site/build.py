@@ -16,7 +16,10 @@ PROJECTS = {
         "Roundabout": ("复杂环岛", "Roundabout"),
         "Crossroads": ("十字路口", ""),  # Preserve the original MP4 and poster URLs.
     },
-    "FileExplorer": {"": ("", "")},
+    "FileExplorer": {
+        "": ("常用操作", ""),  # The original recording lives at the project URL.
+        "MultiWindow": ("多窗口协作", "MultiWindow"),
+    },
 }
 
 
@@ -39,14 +42,15 @@ def versioned(filename):
 
 
 def scene_switcher(slug, scene, prefix):
-    if not scene:
+    if len(PROJECTS[slug]) == 1:
         return '<span class="badge"><svg><use href="#film"/></svg>实机演示</span>'
     links = []
     for key, (label, _) in PROJECTS[slug].items():
         current = ' aria-current="page"' if key == scene else ""
+        path = (Path(slug) / key).as_posix()
         links.append(
-            f'<a href="{prefix}{slug}/{key}/"{current}>'
-            f'<svg aria-hidden="true"><use href="#{key}"/></svg>{escape(label)}</a>'
+            f'<a href="{prefix}{path}/"{current}>'
+            f'<svg aria-hidden="true"><use href="#{key or slug}"/></svg>{escape(label)}</a>'
         )
     return '<div class="scenes" role="navigation" aria-label="切换演示场景">' + "".join(links) + '</div>'
 
@@ -79,7 +83,7 @@ def render(slug, prefix, scene=None):
         css=versioned("site.css"), script=versioned("player.js"),
         root=prefix, slug=slug, directory=f"{prefix}{folder.as_posix()}/",
         video=folder.name + ".mp4",
-        heading=escape(project["name"] if scene else project["title"]),
+        heading=escape(project["name"] if len(PROJECTS[slug]) > 1 else project["title"]),
         switcher=scene_switcher(slug, scene, prefix),
         nav="\n".join(navigation), chapters="\n".join(chapters),
         title=escape(project["title"]), description=escape(project["description"]),

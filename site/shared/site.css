@@ -163,7 +163,7 @@ input[type=range]::-moz-range-thumb {height: 12px; width: 12px; border: 0; borde
   #pip-mode {display: none}
   .badge {padding: 4px 7px; font-size: 11px}
 }
-@media(max-width: 335px) {
+@media(max-width: 435px) {
   .scenes {width: 100%}
   .scenes a {flex: 1; justify-content: center}
 }

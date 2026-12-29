@@ -1,6 +1,7 @@
 import {art,icon,ext} from './art.js';
 import {$,all,esc,cut,stamp,bytes,sum,kind,request,sortNames,dir,notify,ask,showKeys,
   Catalog,conflicts,nameField,selectName,validName,problem} from './support.js';
+import {installDrag} from './drag.js';
 import * as preview from './inspector.js';
 
 const params = new URLSearchParams(location.search);
@@ -40,7 +41,7 @@ function breadcrumb() {
   tab('up').disabled=!current;
   tab('back').disabled=!history.length;
   tab('forward').disabled=!future.length;
-  $('#path').value=trash()?'':folderPath(current);
+  if ($('#path').hidden) $('#path').value=trash()?'':folderPath(current);
   search.disabled=packed();
   search.placeholder=packed()?'压缩包内不可搜索':trash()?'搜索回收站':picker?'搜索文件夹':'搜索文件和文件夹';
   search.value=query;
@@ -103,7 +104,7 @@ function row(item) {
   const when=stamp(item.deleted??item.modified);
   const context=trash()?item.original:query?folderPath(item.parent):null;
   const prefix=context?`<small class="cutoff" title="${esc(context)}">${esc(context)}</small>`:'';
-  return `<div class="item" role="option" id="item${item.id}" data-id="${item.id}">
+  return `<div class="item" draggable="${!picker&&!trash()&&!packed()}" role="option" id="item${item.id}" data-id="${item.id}">
     ${picker?'':check(item.id,'选择 '+item.name)}
     <div class="filename row">${art(item)}<span class="cutoff">${cut(item.name)}${prefix}</span></div>
     ${grid?'':cut(kind(item),'kind')+`<span class="date cutoff" title="${when}">${when}</span>`}
@@ -173,7 +174,7 @@ function updateSelection() {
     trash()?'回收站仍占用磁盘空间':`共 ${results.length} 项　·　${bytes(sum(results))}`;
   $('#clip').hidden=!clip;
   if (clip) $('#clip').innerHTML=icon(clip.move?'cut':'copy')+(clip.move?'已剪切 ':'已复制 ')+clip.ids.length+' 项'+icon('close');
-  if (picker) $('#destination').value=folderPath(items[0]?.id??current);
+  if (picker && document.activeElement!==$('#destination')) $('#destination').value=folderPath(items[0]?.id??current);
 }
 function details(edit=false) {
   if (!picker) preview.inspect(chosen(),catalog,trash(),edit,packed());
@@ -298,50 +299,111 @@ function open(item) {
   if (preview.dirty()) preview.mode(true);
   else details(true);
 }
+// Listen before the initial snapshot. A wake-up can arrive before the
+// originating invoke resolves, or while a previous snapshot is in flight.
+let wanted=0, loading=false, pending=0;
 function setCatalog(state) {
+  if (catalog && state.seq<catalog.seq) return false;
   catalog=new Catalog(state);
-  if (clip&&!clip.ids.every(id=>catalog.live.has(id))) clip=null;
+  clip=picker?null:state.clipboard;
+  return true;
+}
+function reconcile(state) {
+  if (state.seq<=catalog.seq) return;
+  const previous=catalog;
+  setCatalog(state);
+  if (state.revision===previous.revision) return updateSelection();
+  while (!trash()&&!catalog.live.has(current)) current=previous.all.get(current)?.parent??0;
+  for(const item of catalog.ancestors(current)) if(item.id!==current) expanded.add(item.id);
+  collect();
+  const visible=new Set(results.map(it=>it.id));
+  mark([...selection].filter(id=>visible.has(id)));
+  const scroll=files.scrollTop;
+  sidebar();
+  breadcrumb();
+  drawList();
+  files.scrollTop=scroll;
+  if (!picker) preview.sync(chosen(),catalog,trash(),packed());
+}
+async function pump() {
+  if (!initialized||loading||pending||wanted<=catalog.seq) return;
+  loading=true;
+  try {
+    while (!pending&&wanted>catalog.seq) {
+      const state=await request({type:'list'});
+      if (!pending) reconcile(state);
+    }
+  } catch(e) {
+    notify(String(e));
+  } finally { loading=false; }
 }
 async function refresh(first=false) {
-  setCatalog(await request({type:'list'}));
   if (first) {
-    initialized=true;
-    if (picker) current=target(params.get('path')||'/')??0;
-    else {
-      const welcome=catalog.contents(0).find(it=>it.kind==='file'&&ext(it.name)==='md');
-      if (welcome) mark([welcome.id]);
-    }
+    await window.__TAURI__.event.listen('volume-changed',({payload})=>{
+      wanted=Math.max(wanted,payload);
+      pump();
+    });
   }
-  if (!trash()&&!catalog.live.has(current)) current=0;
-  collect();
-  mark([...selection].filter(id=>results.some(it=>it.id===id)));
+  const state=await request({type:'list'});
+  if (!first) return reconcile(state);
+  setCatalog(state);
+  const path=params.get('path');
+  if (picker) current=target(path||'/')??0;
+  else if (path) current=path==='bin'?null:catalog.resolve(path)??0;
+  else {
+    const welcome=catalog.contents(0).find(it=>it.kind==='file'&&ext(it.name)==='md');
+    if (welcome) mark([welcome.id]);
+  }
+  initialized=true;
   draw();
+  pump();
 }
-preview.onWrite(async(id,content)=>{
+// Block event reads only for the individual command. Keep other windows'
+// updates flowing while a confirmation or destination picker is open.
+async function command(tx,apply) {
+  pending++;
   try {
-    const result=await request({type:'write',revision:catalog.revision,id,content});
-    setCatalog(result.state);
-    sidebar();
-    drawList();
-    return catalog.all.get(id);
+    const result=await request(tx);
+    if (result) apply(result);
+    return result;
+  } finally {
+    pending--;
+    queueMicrotask(pump);
+  }
+}
+preview.onWrite(async(id,content,version)=>{
+  try {
+    const result=await command({type:'write',id,content,version},r=>reconcile(r.state));
+    return result.state.items.find(it=>it.id===id);
   } catch(e) {
     notify(String(e));
     return null;
   }
 });
+preview.onSaveCopy((name,content)=>mutate({type:'saveas',parent:trash()||packed()?0:current,name,content}));
 
 async function mutate(action) {
-  const tx={...action,revision:catalog.revision};
-  let answer=await request(tx);
-  if (!answer.state) {
-    if (!await conflicts(answer.conflicts)) return;
-    answer=await request({...tx,auto:true});
+  const tx={revision:catalog.revision,...action};
+  const type=action.type==='paste'?(clip?.move?'move':'copy'):action.type;
+  function finish(answer) {
+    if (!answer.state) return;
+    // A long paste can finish after the user resumes typing. Update the
+    // listing in place and leave their editor, caret and draft alone.
+    if (type!=='saveas'&&preview.dirty()) {
+      reconcile(answer.state);
+      notify(type==='drop'?'已移动 '+answer.ids.length+' 项':'操作已完成，保留当前草稿');
+      return;
+    }
+    if (setCatalog(answer.state)) showResult(action,type,answer.ids);
   }
-  const {state,ids}=answer;
-  setCatalog(state);
-  const type=action.type;
-  if (type==='move') clip=null;
-  const done={create:'已创建',copy:'已粘贴',move:'已移动',rename:'已重命名',shortcut:'已创建快捷方式',
+  const answer=await command(tx,finish);
+  if (!answer) return false;
+  if (answer.state) return true;
+  if (!await conflicts(answer.conflicts)) return false;
+  return !!(await command({...tx,auto:true},finish))?.state;
+}
+function showResult(action,type,ids) {
+  const done={create:'已创建',saveas:'已另存副本',copy:'已粘贴',move:'已移动',drop:'已移动',rename:'已重命名',shortcut:'已创建快捷方式',
     compress:'已压缩',extract:'已解压',delete:'已移入回收站',empty:'已清空回收站',restore:'已恢复'};
   const removed=type==='delete'||type==='empty'||type==='restore';
   if (removed) {
@@ -363,10 +425,11 @@ async function nameDialog(kind,item) {
   const title={folder:'文件夹',file:'文本文件',archive:'ZIP 压缩包'}[kind];
   const value=item?.name??{folder:'新建文件夹',file:'新建文档.txt',archive:'新建压缩包.zip'}[kind];
   const help=kind==='file'?'<p class="hint">支持 .txt、.md、.json、.csv 等文本格式。</p>':'';
+  const parent=current, revision=catalog.revision;
   const name=await ask({title:item?'重命名':'新建'+title,body:nameField('名称',value)+help,
     accept:item?'确定':'创建',setup:()=>selectName(kind==='folder'),check:validName});
   if (!name||name===item?.name) return;
-  return mutate(item?{type:'rename',id:item.id,name}:{type:'create',kind,parent:current,name});
+  return mutate(item?{type:'rename',id:item.id,name,revision}:{type:'create',kind,parent,name,revision});
 }
 async function transfer(type,items) {
   const compress=type==='compress', one=items.length===1, item=items[0];
@@ -415,14 +478,21 @@ async function act(action) {
     case 'sort': return popupAt('sort',Object.entries(labels()).map(([k,v])=>['sort-'+k,sort===k?'check':'sort',v,sort===k?(reverse?'降序':'升序'):'']));
     case 'keys': return showKeys();
     case 'list': case 'grid': grid=action==='grid';drawList();return;
-    case 'cancelClip':clip=null;updateSelection();return;
-    case 'copy':case 'cut':clip={move:action==='cut',ids:[...selection]};updateSelection();return;
+    case 'window':
+      return invoke('new_window',{path:trash()?'bin':folderPath(current)}).catch(e=>notify(String(e)));
+    case 'cancelClip':case 'copy':case 'cut': {
+      const tx=action==='cancelClip'?{type:'cancel',token:clip?.token}:
+        {type:'clip',move:action==='cut',ids:[...selection],revision:catalog.revision};
+      return command(tx,reconcile).catch(e=>notify(String(e)));
+    }
     case 'open': if (chosen()[0]?.kind==='file') return open(chosen()[0]);break;
   }
+  const token=clip?.token;
   busy=true;
   try {
     if (!await preview.release()) return updateSelection();
-    const items=chosen(), ids=[...selection], first=items[0];
+    if (!enabled(action)) return;
+    const items=chosen(), ids=[...selection], first=items[0], revision=catalog.revision;
     switch(action) {
       case 'home': return navigate(0);
       case 'bin': return navigate(null);
@@ -436,18 +506,18 @@ async function act(action) {
       case 'folder':case 'archive':case 'file': await nameDialog(action);return;
       case 'rename':await nameDialog(first.kind,first);return;
       case 'shortcut':await mutate({type:'shortcut',parent:current,ids});return;
-      case 'paste':await mutate({type:clip.move?'move':'copy',parent:current,ids:clip.ids});return;
+      case 'paste':await mutate({type:'paste',parent:current,token});return;
       case 'compress':case 'extract':await transfer(action,items);return;
       case 'restore':await mutate({type:'restore',ids});return;
       case 'trash': {
         const subject=items.length===1?'「'+esc(first.name)+'」':items.length+' 个项目';
         if(await ask({title:'移到回收站？',body:'<p>'+subject+'将移入回收站，可随时恢复。</p>',accept:'移到回收站'}))
-          await mutate({type:'delete',ids});
+          await mutate({type:'delete',ids,revision});
         return;
       }
       case 'empty':
         if (await ask({title:'清空回收站？',body:`<p>将永久删除回收站内的 ${catalog.bin.length} 个项目及其全部内容，释放 ${bytes(sum(catalog.bin))}。此操作无法撤销。</p>`,danger:true,accept:'永久删除'}))
-          await mutate({type:'empty'});
+          await mutate({type:'empty',revision});
         return;
       case 'cancelPick':await invoke('chosen',{path:null});return;
       case 'choose':{
@@ -471,7 +541,8 @@ document.addEventListener('click',async e=>{
   if (d.go) return go(d.go==='bin'?null:Number(d.go));
   if (d.jump) {
     const entry=catalog.all.get(Number(d.jump));
-    if (entry?.id<0&&entry.kind!=='folder') return go(entry.parent,[entry.id]);
+    if (!entry) return;
+    if (entry.id<0&&entry.kind!=='folder') return go(entry.parent,[entry.id]);
     if (dir(entry)) return go(entry.id);
     return go(entry.parent,[entry.id]);
   }
@@ -574,6 +645,7 @@ document.addEventListener('keydown',async e=>{
     if (query) return act('clear');
     if (!input) return select(null);
   }
+  if (ctrl&&e.altKey&&key==='n') {consume();return act('window');}
   if (ctrl && key==='s') {consume();if (!busy) await preview.save();return;}
   if (ctrl && key==='l') {consume();pathEdit(true);return;}
   if (ctrl && key==='f') {consume();if (!search.disabled) {search.focus();search.select();}return;}
@@ -602,6 +674,21 @@ document.addEventListener('keydown',async e=>{
   }
 });
 if (!picker) {
+  installDrag(files,{
+    enabled:()=>initialized&&!busy&&!modal.open&&!trash()&&!packed(),
+    directory:()=>current,
+    start:(id,token)=>{
+      const ids=selection.has(id)?[...selection]:[id];
+      const parents=new Set(ids.map(key=>catalog.all.get(key).parent));
+      const ready=request({type:'drag',ids,token,revision:catalog.revision});
+      return {ready,count:ids.length,parent:parents.size===1?[...parents][0]:null};
+    },
+    async drop(token) {
+      busy=true;
+      try { await mutate({type:'drop',token,parent:current}); }
+      finally { busy=false; }
+    }
+  });
   window.__TAURI__.window.getCurrentWindow().onCloseRequested(async event=>{
     if (!preview.dirty()) return;
     event.preventDefault();

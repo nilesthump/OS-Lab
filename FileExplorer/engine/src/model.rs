@@ -79,6 +79,10 @@ pub(crate) struct Item {
     pub kind: Kind,
     pub size: u64,
     pub modified: u64,
+    // Older partitions predate multi-window editing. Version zero is the
+    // original text, independent of moves, renames and wall-clock precision.
+    #[serde(default)]
+    pub version: u64,
     pub target: Option<Id>,
     pub deleted: Option<u64>,
     pub original: Option<String>,
@@ -94,6 +98,7 @@ impl Item {
             kind,
             size: 0,
             modified: now(),
+            version: 0,
             target: None,
             deleted: None,
             original: None,
@@ -183,7 +188,7 @@ impl Catalog {
             it.modified = now()
         }
     }
-    pub fn view(&self) -> State {
+    pub fn view(&self, seq: u64, clipboard: Option<super::Clipboard>) -> State {
         // Only roots of deleted trees are recycled. Descendants continue to
         // contribute to that tree's size, never to its old parent.
         let mut items = self.items.clone();
@@ -209,6 +214,8 @@ impl Catalog {
             })
             .collect();
         State {
+            seq,
+            clipboard,
             revision: self.revision,
             used: self.used(),
             capacity: CAPACITY,

@@ -1,6 +1,7 @@
 // Each glyph is stored once. File type badges and extension labels use
 // predefined glyphs and colours, never user-supplied markup.
 const paths = {
+  window:'M4 9q0-2 2-2h9q2 0 2 2v9q0 2-2 2H6q-2 0-2-2ZM8 4h10q2 0 2 2v10M10.5 10.5v6m-3-3h6',
   back:'M20 12H4m7-7-7 7 7 7',
   forward:'M4 12h16m-7-7 7 7-7 7',
   up:'M12 20V4m-7 7 7-7 7 7',

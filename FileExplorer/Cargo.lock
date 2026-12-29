@@ -743,8 +743,10 @@ name = "file-explorer"
 version = "1.0.0"
 dependencies = [
  "explorer-engine",
+ "libc",
  "tauri",
  "tauri-build",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

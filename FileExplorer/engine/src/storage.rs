@@ -9,6 +9,10 @@ pub struct Volume {
     _lock: File,
     pub(super) listings: BTreeMap<Id, Vec<super::archive::Info>>,
     pub(super) index: Catalog,
+    // seq advances for clipboard events too. revision only counts disk commits.
+    pub(super) seq: u64,
+    pub(super) drag: Option<super::DragSession>,
+    pub(super) clipboard: Option<super::Clipboard>,
 }
 pub(super) struct Transaction {
     pub index: Catalog,
@@ -87,6 +91,9 @@ impl Volume {
             dir: dir.to_owned(),
             _lock: lock,
             listings: BTreeMap::new(),
+            seq: index.revision,
+            drag: None,
+            clipboard: None,
             index,
         };
         if !fresh {
@@ -148,6 +155,7 @@ impl Volume {
             }
             return Err(disk_error(e));
         }
+        self.seq += 1;
         let previous = std::mem::replace(&mut self.index, tx.index);
         self.listings
             .retain(|id, _| self.index.items.values().any(|it| it.blob == Some(*id)));
@@ -180,5 +188,6 @@ impl Transaction {
         it.size = size;
         it.blob = key;
         it.modified = super::model::now();
+        it.version = self.index.revision + 1;
     }
 }
