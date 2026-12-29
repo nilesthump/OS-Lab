@@ -48,7 +48,7 @@ function shape(ctx, color, points) {
   ctx.fill();
 }
 
-function tree(ctx, x, y, r, variety) {
+export function tree(ctx, x, y, r, variety) {
   const [dark, mid, bright] = [
     ["#348268", "#4c9a74", "#70b77c"],
     ["#4e9063", "#70ad68", "#97c875"],
@@ -76,7 +76,7 @@ function tree(ctx, x, y, r, variety) {
 }
 
 // Adjacent city blocks. Keep permanent fixtures clear of the crossing mouths.
-function roof(ctx, x, y, width, height, solar) {
+export function roof(ctx, x, y, width, height, solar) {
   rect(ctx, "#30455332", x + .45, y + .95, width + .42, height + .25, .36);
   rect(ctx, "#a4aeab", x, y + .32, width, height, .28);
   rect(ctx, "#f6f6eb", x, y, width, height, .28);
@@ -293,6 +293,9 @@ function intent(ctx, turn) {
   if (turn === "straight") {
     stroke(ctx, "#fff", .185, [-.65, 0, .63, 0]);
     stroke(ctx, "#fff", .185, [.18, -.41, .63, 0, .18, .41]);
+  } else if (turn === "uturn") {
+    stroke(ctx, "#fff", .165, [-.6,.36,.3,.36,.54,.18,.54,-.14,.34,-.34,-.42,-.34]);
+    stroke(ctx, "#fff", .165, [-.13,-.61,-.47,-.34,-.13,-.07]);
   } else {
     ctx.scale(1, turn === "left" ? -1 : 1);
     stroke(ctx, "#fff", .185, [-.62, -.31, .2, -.31, .2, .57]);
@@ -336,7 +339,7 @@ function carBody(ctx, car, flash) {
   }
 }
 
-function drawCar(ctx, car, tick, base) {
+export function drawCar(ctx, car, tick, base) {
   // Cache bounded combinations of body colour, intent, tail and warning
   // lights. Reuse sprites across queue edits and arbitrary steering angles.
   const flash = car.special && Math.floor(tick / 4) % 2 === 0;
@@ -392,7 +395,7 @@ function highlight(ctx, car, width, height) {
   ctx.restore();
 }
 
-function drawWalker(ctx, person, tick) {
+export function drawWalker(ctx, person, tick) {
   const color = person.jaywalking ? "#ff4942" : "#ffd237";
   const stride = person.crossing ? .34 * Math.sin(tick * .41 + person.id) : 0;
   ctx.save();

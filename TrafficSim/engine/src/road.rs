@@ -31,6 +31,7 @@ pub struct Route {
 impl Route {
     pub fn exit(self) -> usize {
         let delta = match self.turn {
+            Turn::Uturn => unreachable!("U-turns require the dedicated link"),
             Turn::Left => 1,
             Turn::Straight => 2,
             Turn::Right => 3,
@@ -41,6 +42,7 @@ impl Route {
     // Progress where the outbound straight would meet the intersection centreline.
     fn offset(self) -> f64 {
         match self.turn {
+            Turn::Uturn => unreachable!("U-turns require the dedicated link"),
             Turn::Left => LEFT_END - 6.0,
             Turn::Right => RIGHT_END - 9.3,
             Turn::Straight => STOP,
@@ -71,6 +73,7 @@ impl Route {
 
     pub fn pose(self, s: f64) -> (f64, f64, f64) {
         let (x, y, a) = match self.turn {
+            Turn::Uturn => unreachable!("U-turns require the dedicated link"),
             Turn::Left if s >= LEFT_END => (s - self.offset(), 1.8, 0.0),
             Turn::Left if s > WAIT => {
                 let t = (s - WAIT) / 7.8;
@@ -89,6 +92,7 @@ impl Route {
 
     pub fn profile(self, staging: bool) -> usize {
         let index = match self.turn {
+            Turn::Uturn => unreachable!("U-turns require the dedicated link"),
             Turn::Left if staging => 4,
             Turn::Left => 0,
             Turn::Straight => 1 + self.lane,

@@ -11,6 +11,7 @@ pub enum Turn {
     Left,
     Straight,
     Right,
+    Uturn,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -75,10 +76,13 @@ pub struct Snapshot {
     pub pedestrians: Vec<PedestrianView>,
     pub yields: usize,
     pub jaywalkers: usize,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub lights: Vec<ring::Light>,
     pub walkers: usize,
 }
 
 mod people;
+pub mod ring;
 mod road;
 use people::Crowd;
 use road::{last_conflict, Route, GAP, WAIT};
@@ -179,6 +183,9 @@ impl Intersection {
                 return Err(format!("每条车道最多 {MAX_LANE} 辆车"));
             }
             for (n, spec) in q.into_iter().enumerate() {
+                if spec.turn == Turn::Uturn {
+                    return Err("十字路口不支持掉头".into());
+                }
                 if matches!((lane % 2, spec.turn), (0, Turn::Right) | (1, Turn::Left)) {
                     return Err("左转车须在内侧车道，右转车须在外侧车道".into());
                 }
@@ -231,6 +238,7 @@ impl Intersection {
             pedestrians: self.crowd.views(),
             yields: self.yields,
             jaywalkers: self.crowd.jaywalkers,
+            lights: Vec::new(),
             walkers: self.crowd.walkers,
         }
     }

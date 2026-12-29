@@ -1,6 +1,7 @@
-//! Session for this scene. Queue editing never mutates an active intersection.
+//! Each scene retains its own queue plan, seed and clock across lobby visits.
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
+use traffic_engine::ring::{self, Roundabout};
 use traffic_engine::{Intersection, Snapshot, Spec, Turn, MAX_LANE, STEP};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize)]
@@ -33,19 +34,54 @@ pub struct View {
     seed: u32,
     queues: Option<Vec<Vec<Spec>>>,
     frame: Option<Snapshot>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    map: Option<&'static ring::Map>,
+}
+
+enum Simulation {
+    Junction(Intersection),
+    Ring(Box<Roundabout>),
+}
+impl Simulation {
+    fn new(ring: bool, queues: Vec<Vec<Spec>>, seed: u32) -> Result<Self, String> {
+        if ring {
+            Ok(Self::Ring(Box::new(Roundabout::new(queues, seed)?)))
+        } else {
+            Ok(Self::Junction(Intersection::new(queues, seed)?))
+        }
+    }
+    fn snapshot(&self) -> Snapshot {
+        match self {
+            Self::Junction(s) => s.snapshot(),
+            Self::Ring(s) => s.snapshot(),
+        }
+    }
+    fn step(&mut self) -> bool {
+        match self {
+            Self::Junction(s) => {
+                s.step();
+                s.finished()
+            }
+            Self::Ring(s) => {
+                s.step();
+                s.finished()
+            }
+        }
+    }
 }
 
 #[derive(Default)]
 pub struct Session {
+    ring: bool,
     stage: Stage,
     speed: u8,
     seed: u32,
     queues: Vec<Vec<Spec>>,
-    engine: Option<Intersection>,
+    engine: Option<Simulation>,
     elapsed: Duration,
 }
 
-fn generate(seed: u32) -> Vec<Vec<Spec>> {
+fn generate(seed: u32, ring: bool) -> Vec<Vec<Spec>> {
     let mut random = seed.max(1);
     let mut draw = |n| {
         random ^= random << 13;
@@ -57,7 +93,13 @@ fn generate(seed: u32) -> Vec<Vec<Spec>> {
         .map(|lane| {
             (0..3 + draw(4))
                 .map(|_| {
-                    let turn = if draw(10) < 6 {
+                    let turn = if ring && lane == 4 {
+                        Turn::Straight
+                    } else if ring && lane == 5 {
+                        Turn::Right
+                    } else if ring && lane == 2 && draw(4) == 0 {
+                        Turn::Uturn
+                    } else if draw(10) < 6 {
                         Turn::Straight
                     } else if lane % 2 == 0 {
                         Turn::Left
@@ -72,6 +114,9 @@ fn generate(seed: u32) -> Vec<Vec<Spec>> {
                 .collect()
         })
         .collect();
+    if ring && !queues[2].iter().any(|c| c.turn == Turn::Uturn) {
+        queues[2][0].turn = Turn::Uturn;
+    }
     if !queues.iter().flatten().any(|car| car.special) {
         queues[draw(8) as usize][0].special = true;
     }
@@ -79,13 +124,21 @@ fn generate(seed: u32) -> Vec<Vec<Spec>> {
 }
 
 impl Session {
+    pub fn roundabout() -> Self {
+        Self {
+            ring: true,
+            ..Default::default()
+        }
+    }
+
     pub fn view(&self) -> View {
         View {
             stage: self.stage,
             seed: self.seed,
             speed: self.speed,
             queues: (self.stage == Stage::Editing).then(|| self.queues.clone()),
-            frame: self.engine.as_ref().map(Intersection::snapshot),
+            frame: self.engine.as_ref().map(Simulation::snapshot),
+            map: (self.ring && self.stage == Stage::Editing).then(ring::map),
         }
     }
 
@@ -96,7 +149,7 @@ impl Session {
         let preview = if queues.iter().all(Vec::is_empty) {
             None
         } else {
-            Some(Intersection::new(queues.clone(), seed)?)
+            Some(Simulation::new(self.ring, queues.clone(), seed)?)
         };
         self.queues = queues;
         self.seed = seed;
@@ -110,11 +163,13 @@ impl Session {
     pub fn apply(&mut self, action: Action) -> Result<(), String> {
         use Stage::*;
         match (self.stage, action) {
-            (Editing, Action::Generate { seed }) => self.replace(generate(seed), seed)?,
+            (Editing, Action::Generate { seed }) => {
+                self.replace(generate(seed, self.ring), seed)?
+            }
             (Editing, Action::Replace { queues }) => self.replace(queues, self.seed)?,
             (_, Action::Edit) => self.replace(self.queues.clone(), self.seed)?,
             (Editing | Finished, Action::Start) => {
-                self.engine = Some(Intersection::new(self.queues.clone(), self.seed)?);
+                self.engine = Some(Simulation::new(self.ring, self.queues.clone(), self.seed)?);
                 self.stage = Running;
                 self.elapsed = Duration::ZERO;
             }
@@ -139,8 +194,7 @@ impl Session {
 
     fn step(&mut self) {
         if let Some(engine) = &mut self.engine {
-            engine.step();
-            if engine.finished() {
+            if engine.step() {
                 self.stage = Stage::Finished;
             }
         }
@@ -167,14 +221,14 @@ mod tests {
     #[test]
     fn initial_queues_are_random_but_replayable_and_lanes_are_legal() {
         for seed in 0..100 {
-            let queues = generate(seed);
-            assert_eq!(queues, generate(seed));
+            let queues = generate(seed, false);
+            assert_eq!(queues, generate(seed, false));
             assert_eq!(queues.len(), 8);
             assert!(queues.iter().flatten().any(|v| v.special));
             assert!(queues.iter().all(|q| (3..=6).contains(&q.len())));
             Intersection::new(queues, seed).unwrap();
         }
-        assert_ne!(generate(1), generate(2));
+        assert_ne!(generate(1, false), generate(2, false));
     }
 
     #[test]
@@ -232,5 +286,40 @@ mod tests {
         session.apply(Action::Edit).unwrap();
         assert_eq!(session.queues, plan);
         assert_eq!(session.view().frame.unwrap().tick, 0);
+    }
+
+    #[test]
+    fn ring_scene_replays_and_retains_geometry_after_clear() {
+        let mut session = Session::roundabout();
+        for seed in 0..48 {
+            session.apply(Action::Generate { seed }).unwrap();
+            assert!(session.queues[2].iter().any(|s| s.turn == Turn::Uturn));
+            assert_eq!(session.view().map.unwrap().crossings.len(), 29);
+        }
+        let mut results = vec![];
+        for _ in 0..2 {
+            session.apply(Action::Start).unwrap();
+            assert!(session.view().map.is_none());
+            session.apply(Action::Speed { speed: 8 }).unwrap();
+            for _ in 0..240 {
+                session.advance(Duration::from_millis(500));
+                if session.stage == Stage::Finished {
+                    break;
+                }
+            }
+            let f = session.view().frame.unwrap();
+            assert!(f.finished);
+            results.push((f.tick, f.yields, f.jaywalkers));
+        }
+        assert_eq!(results[0], results[1]);
+        session.apply(Action::Edit).unwrap();
+        session
+            .apply(Action::Replace {
+                queues: vec![vec![]; 8],
+            })
+            .unwrap();
+        assert!(session.view().frame.is_none());
+        assert!(session.view().map.is_some());
+        assert!(session.apply(Action::Start).is_err());
     }
 }

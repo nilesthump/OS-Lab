@@ -1,1 +1,253 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="-360 -200 720 400"><defs><g id="tree"><ellipse cx="4" cy="7" rx="19" ry="18" fill="#183529" opacity=".2"/><circle r="19" fill="#397d61"/><circle cx="-2" cy="-3" r="16" fill="#59a276"/><circle cx="-6" cy="-7" r="10" fill="#78b982"/><circle cx="5" cy="-9" r="6" fill="#8cc590"/></g><g id="car"><rect x="-10" y="-20" width="21" height="41" rx="6" fill="#17303b" opacity=".5" transform="translate(2 3)"/><rect x="-10" y="-20" width="20" height="40" rx="5" fill="currentColor"/><rect x="-9" y="-14" width="18" height="26" rx="4" fill="#263f50"/><rect x="-7.6" y="-8" width="15.2" height="14" rx="2.5" fill="currentColor"/><path stroke="#f75c4e" stroke-width="2.8" d="M-8-18h5m6 0h5"/><path stroke="#fff5cd" stroke-width="2" d="M-8 18h5m6 0h5"/></g><g id="signal"><rect x="-9" y="-18" width="18" height="36" rx="5" fill="#1e3038" stroke="#fff" stroke-width="1.2"/><circle r="4" cy="-10" fill="#e4564c"/><circle r="4" fill="#47505a"/><circle r="4" cy="10" fill="#47505a"/></g><g id="block"><rect x="-370" y="-302" width="290" height="222" rx="29" fill="#bdc9c2"/><rect x="-375" y="-312" width="285" height="222" rx="25" fill="#9bca94"/><rect x="-371" y="-291" width="225" height="141" fill="#a2b0a9" rx="5"/><rect x="-380" y="-301" width="225" height="141" fill="#eceee7" rx="5"/><path d="M-189-200v22h-180" stroke="#d3d8ce" stroke-width="6" fill="none"/><use xlink:href="#tree" x="-111" y="-174"/><use xlink:href="#tree" x="-109" y="-116"/><use xlink:href="#tree" x="-161" y="-113"/><use xlink:href="#tree" x="-226" y="-119"/><use xlink:href="#tree" x="-282" y="-117"/><use xlink:href="#tree" x="-336" y="-119"/></g><g id="arm"><path d="M-63 -400H63V-55H-63Z" fill="#46545d"/><path d="M-60 -400V-77M60-400V-77" stroke="#d9e0dc" stroke-width="2"/><path stroke="#fbc450" stroke-width="2" d="M-2 -400V-121M2-400V-121"/><path stroke="#f4f6ee" stroke-width="2" stroke-dasharray="18 13" d="M-31 -400V-121M31-400V-121"/></g></defs><rect x="-360" y="-200" width="720" height="400" fill="#dbdfd7"/><use xlink:href="#block" transform="scale(-1 -1)"/><use xlink:href="#block" transform="scale(-1 1)"/><use xlink:href="#block" transform="scale(1 -1)"/><use xlink:href="#block" transform="scale(1 1)"/><rect x="-77" y="-77" width="154" height="154" rx="16" fill="#46545d"/><use xlink:href="#arm" transform="rotate(0)"/><use xlink:href="#arm" transform="rotate(90)"/><use xlink:href="#arm" transform="rotate(180)"/><use xlink:href="#arm" transform="rotate(270)"/><circle r="130" fill="#46545d"/><circle r="99" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="19 15"/><circle r="68" fill="#dce3da"/><circle r="60" fill="#8cc890"/><circle r="35" fill="#6ab584"/><use xlink:href="#tree" x="-17" y="-12"/><use xlink:href="#tree" x="11" y="-8"/><use xlink:href="#tree" x="0" y="18"/><path transform="rotate(0)" d="M-11 -134 Q-3-191 0-191T11-134Z" fill="#e2dfc8"/><path transform="rotate(90)" d="M-11 -134 Q-3-191 0-191T11-134Z" fill="#e2dfc8"/><path transform="rotate(180)" d="M-11 -134 Q-3-191 0-191T11-134Z" fill="#e2dfc8"/><path transform="rotate(270)" d="M-11 -134 Q-3-191 0-191T11-134Z" fill="#e2dfc8"/><use xlink:href="#car" color="#f3f7fa" transform="rotate(23) translate(0 -85) rotate(90)"/><use xlink:href="#car" color="#6498d3" transform="rotate(128) translate(0 -114) rotate(90)"/><use xlink:href="#car" color="#f8cd74" transform="rotate(234) translate(0 -84) rotate(90)"/><use xlink:href="#car" color="#4facb1" transform="rotate(308) translate(0 -113) rotate(90)"/><use xlink:href="#car" color="#f9f8ee" transform="rotate(0) translate(-45 -161)"/><use xlink:href="#car" color="#428bd8" transform="rotate(0) translate(-16 -165)"/><use xlink:href="#car" color="#e4634f" transform="rotate(0) translate(-16 -220)"/><use xlink:href="#car" color="#4cb7a6" transform="rotate(0) translate(44 -248) rotate(180)"/><use xlink:href="#car" color="#f5af50" transform="rotate(90) translate(-45 -161)"/><use xlink:href="#car" color="#e2ebe9" transform="rotate(90) translate(-16 -165)"/><use xlink:href="#car" color="#4cb7a6" transform="rotate(90) translate(-16 -220)"/><use xlink:href="#car" color="#f9f8ee" transform="rotate(90) translate(44 -248) rotate(180)"/><use xlink:href="#car" color="#e4634f" transform="rotate(90) translate(-45 -271)"/><use xlink:href="#car" color="#e2ebe9" transform="rotate(90) translate(-45 -326)"/><use xlink:href="#car" color="#f5af50" transform="rotate(90) translate(-16 -330)"/><use xlink:href="#car" color="#428bd8" transform="rotate(90) translate(44 -358) rotate(180)"/><use xlink:href="#car" color="#428bd8" transform="rotate(90) translate(-16 -385)"/><use xlink:href="#car" color="#428bd8" transform="rotate(180) translate(-45 -161)"/><use xlink:href="#car" color="#f9f8ee" transform="rotate(180) translate(-16 -165)"/><use xlink:href="#car" color="#f5af50" transform="rotate(180) translate(-16 -220)"/><use xlink:href="#car" color="#f5af50" transform="rotate(180) translate(44 -248) rotate(180)"/><use xlink:href="#car" color="#e4634f" transform="rotate(270) translate(-45 -161)"/><use xlink:href="#car" color="#428bd8" transform="rotate(270) translate(-16 -165)"/><use xlink:href="#car" color="#e4634f" transform="rotate(270) translate(-16 -220)"/><use xlink:href="#car" color="#428bd8" transform="rotate(270) translate(44 -248) rotate(180)"/><use xlink:href="#car" color="#4cb7a6" transform="rotate(270) translate(-45 -271)"/><use xlink:href="#car" color="#f9f8ee" transform="rotate(270) translate(-45 -326)"/><use xlink:href="#car" color="#4cb7a6" transform="rotate(270) translate(-16 -330)"/><use xlink:href="#car" color="#e2ebe9" transform="rotate(270) translate(44 -358) rotate(180)"/><use xlink:href="#car" color="#f9f8ee" transform="rotate(270) translate(-16 -385)"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 716 391">
+<defs>
+  <path id="road" d="M309 352 304 444 301 459 297 473 292 487 265 544 258 557 250 570 242 582 164 690M744 723 598 713M381 1060 384 987 385 972 388 957 392 943 410 884M-60 737 24 749 39 752 53 755 68 760 98 771 112 776 126 782 139 788 197 815M382 502 378 375M459 833 520 808 534 803 548 799 562 795 576 791 590 789 604 787 619 786 710 784M276 891 292 934 296 948 299 962 300 977 303 1026M164 690 -20 678M164 690 162 716 162 725 164 733 165 742 172 762 175 772 179 781 183 790 197 815M197 815 286 697M286 697 331 630 339 617 345 604 351 590 382 502M598 713 382 502M598 713 472 717M472 717 286 697M286 697 164 690M197 815 234 854 242 861 249 868 257 875 276 891M472 717 381 752 373 756 364 760 356 765 348 770 341 776 334 783 328 790 313 810 305 822 298 835 292 849 276 891M276 891 323 904 333 906 342 906 352 905 363 902 371 900 380 898 388 894 410 884M410 884 459 833"/>
+  <path id="turn" d="M472 717 456 741 451 747 445 752 440 757 433 762 422 769 416 773 411 778 408 783 404 788 402 795 399 806 399 810 399 814 401 818 403 822 407 825 411 828 415 830 420 832 424 833 429 834 459 833"/>
+  <g id="tree">
+    <circle cx="2" cy="4" r="9" fill="#487858" opacity=".45"/>
+    <circle r="10" fill="#458966"/>
+    <circle cx="-1" cy="-2" r="8" fill="#65a971"/>
+    <circle cx="-3" cy="-5" r="4" fill="#91c77d"/>
+  </g>
+  <g id="car">
+    <rect x="-8" y="-4" width="18" height="10" rx="3" fill="#203147"/>
+    <rect x="-9" y="-5" width="18" height="10" rx="2.5" fill="currentColor"/>
+    <rect x="-6" y="-4.5" width="11.5" height="9" rx="2" fill="#23384d"/>
+    <rect x="-4" y="-4" width="6.5" height="8" rx="1" fill="currentColor"/>
+    <path d="M8-4v2m0 4v2" stroke="#fffbae" stroke-width="1.6"/>
+  </g>
+  <path id="zebra" d="M0-11v22" stroke="white" stroke-width="8" stroke-dasharray="2 2"/>
+  <g id="roof">
+    <rect x="-5" y="-7" width="129" height="89" rx="8" fill="#dae1d5"/>
+    <rect x="5" y="7" width="116" height="71" rx="6" fill="#9fb4b1"/>
+    <rect width="116" height="71" rx="5" fill="#f3f3eb"/>
+    <rect x="9" y="8" width="26" height="45" rx="3" fill="#cedcd3"/>
+    <path d="M47 23h61m-61 22h61" stroke="#c2cfc8" stroke-width="14"/>
+  </g>
+  <g id="pool"><circle r="25" fill="#e9f0e3"/><circle r="19" fill="#66b2c4"/><circle r="13" fill="#a5dcd9"/><circle r="5" fill="white"/></g>
+</defs>
+<rect width="716" height="391" fill="#b6d6a6"/>
+<g transform="translate(13 -351) scale(1 .78)" stroke-linejoin="round">
+<path stroke="#edf0dc" fill="none" stroke-width="9" d="M-20 575H137L237 445M-20 619H146L200 549M455 410V510L510 565H740M-20 830L78 835L212 975M521 965L501 904L558 850L751 833M601 565L550 645"/>
+  <use xlink:href="#roof" transform="translate(-31 471)"/>
+  <use xlink:href="#roof" transform="translate(174 475) rotate(31)"/>
+  <use xlink:href="#roof" transform="translate(535 440) rotate(-7)"/>
+  <use xlink:href="#roof" transform="translate(620 587) rotate(-3)"/>
+  <use xlink:href="#roof" transform="translate(4 943) rotate(20)"/>
+  <use xlink:href="#roof" transform="translate(564 874) rotate(-9)"/>
+  <use xlink:href="#roof" transform="translate(91 906) rotate(32)"/>
+  <use xlink:href="#pool" transform="translate(258 639)"/>
+  <use xlink:href="#pool" transform="translate(419 623)"/>
+  <use xlink:href="#pool" transform="translate(351 842)"/>
+  <use xlink:href="#pool" transform="translate(73 888)"/>
+  <use xlink:href="#pool" transform="translate(590 634)"/>
+  <use xlink:href="#tree" transform="translate(208 582)"/>
+  <use xlink:href="#tree" transform="translate(217 564)"/>
+  <use xlink:href="#tree" transform="translate(254 492)"/>
+  <use xlink:href="#tree" transform="translate(262 473)"/>
+  <use xlink:href="#tree" transform="translate(137 593)"/>
+  <use xlink:href="#tree" transform="translate(147 576)"/>
+  <use xlink:href="#tree" transform="translate(158 559)"/>
+  <use xlink:href="#tree" transform="translate(167 544)"/>
+  <use xlink:href="#tree" transform="translate(274 446)"/>
+  <use xlink:href="#tree" transform="translate(273 467)"/>
+  <use xlink:href="#tree" transform="translate(339 442)"/>
+  <use xlink:href="#tree" transform="translate(339 461)"/>
+  <use xlink:href="#tree" transform="translate(339 480)"/>
+  <use xlink:href="#tree" transform="translate(339 498)"/>
+  <use xlink:href="#tree" transform="translate(338 518)"/>
+  <use xlink:href="#tree" transform="translate(339 537)"/>
+  <use xlink:href="#tree" transform="translate(427 510)"/>
+  <use xlink:href="#tree" transform="translate(443 523)"/>
+  <use xlink:href="#tree" transform="translate(458 538)"/>
+  <use xlink:href="#tree" transform="translate(471 553)"/>
+  <use xlink:href="#tree" transform="translate(488 568)"/>
+  <use xlink:href="#tree" transform="translate(502 582)"/>
+  <use xlink:href="#tree" transform="translate(516 598)"/>
+  <use xlink:href="#tree" transform="translate(533 612)"/>
+  <use xlink:href="#tree" transform="translate(548 628)"/>
+  <use xlink:href="#tree" transform="translate(562 641)"/>
+  <use xlink:href="#tree" transform="translate(592 670)"/>
+  <use xlink:href="#tree" transform="translate(477 679)"/>
+  <use xlink:href="#tree" transform="translate(496 679)"/>
+  <use xlink:href="#tree" transform="translate(512 679)"/>
+  <use xlink:href="#tree" transform="translate(506 446)"/>
+  <use xlink:href="#tree" transform="translate(529 444)"/>
+  <use xlink:href="#tree" transform="translate(551 443)"/>
+  <use xlink:href="#tree" transform="translate(573 440)"/>
+  <use xlink:href="#tree" transform="translate(594 439)"/>
+  <use xlink:href="#tree" transform="translate(1 791)"/>
+  <use xlink:href="#tree" transform="translate(22 797)"/>
+  <use xlink:href="#tree" transform="translate(43 801)"/>
+  <use xlink:href="#tree" transform="translate(64 805)"/>
+  <use xlink:href="#tree" transform="translate(85 811)"/>
+  <use xlink:href="#tree" transform="translate(105 817)"/>
+  <use xlink:href="#tree" transform="translate(71 830)"/>
+  <use xlink:href="#tree" transform="translate(90 839)"/>
+  <use xlink:href="#tree" transform="translate(108 849)"/>
+  <use xlink:href="#tree" transform="translate(127 859)"/>
+  <use xlink:href="#tree" transform="translate(146 868)"/>
+  <use xlink:href="#tree" transform="translate(185 885)"/>
+  <use xlink:href="#tree" transform="translate(203 894)"/>
+  <use xlink:href="#tree" transform="translate(9 941)"/>
+  <use xlink:href="#tree" transform="translate(29 940)"/>
+  <use xlink:href="#tree" transform="translate(47 942)"/>
+  <use xlink:href="#tree" transform="translate(66 940)"/>
+  <use xlink:href="#tree" transform="translate(87 941)"/>
+  <use xlink:href="#tree" transform="translate(211 949)"/>
+  <use xlink:href="#tree" transform="translate(226 962)"/>
+  <use xlink:href="#tree" transform="translate(354 966)"/>
+  <use xlink:href="#tree" transform="translate(433 923)"/>
+  <use xlink:href="#tree" transform="translate(450 906)"/>
+  <use xlink:href="#tree" transform="translate(468 891)"/>
+  <use xlink:href="#tree" transform="translate(487 878)"/>
+  <use xlink:href="#tree" transform="translate(504 863)"/>
+  <use xlink:href="#tree" transform="translate(523 848)"/>
+  <use xlink:href="#tree" transform="translate(542 833)"/>
+  <use xlink:href="#tree" transform="translate(634 813)"/>
+  <use xlink:href="#tree" transform="translate(653 811)"/>
+  <use xlink:href="#tree" transform="translate(675 811)"/>
+  <use xlink:href="#tree" transform="translate(694 809)"/>
+  <use xlink:href="#tree" transform="translate(531 547)"/>
+  <use xlink:href="#tree" transform="translate(554 545)"/>
+  <use xlink:href="#tree" transform="translate(576 544)"/>
+  <use xlink:href="#tree" transform="translate(599 544)"/>
+  <use xlink:href="#tree" transform="translate(623 543)"/>
+  <use xlink:href="#tree" transform="translate(644 542)"/>
+  <use xlink:href="#tree" transform="translate(668 541)"/>
+  <use xlink:href="#tree" transform="translate(94 477)"/>
+  <use xlink:href="#tree" transform="translate(116 478)"/>
+  <use xlink:href="#tree" transform="translate(137 477)"/>
+  <use xlink:href="#tree" transform="translate(158 477)"/>
+  <use xlink:href="#tree" transform="translate(180 477)"/>
+  <use xlink:href="#tree" transform="translate(302 609)"/>
+  <use xlink:href="#tree" transform="translate(292 626)"/>
+  <use xlink:href="#tree" transform="translate(284 743)"/>
+  <use xlink:href="#tree" transform="translate(272 759)"/>
+  <use xlink:href="#tree" transform="translate(261 774)"/>
+  <use xlink:href="#tree" transform="translate(338 732)"/>
+  <use xlink:href="#tree" transform="translate(324 744)"/>
+  <use xlink:href="#tree" transform="translate(386 864)"/>
+  <use xlink:href="#tree" transform="translate(368 873)"/>
+  <use xlink:href="#tree" transform="translate(469 775)"/>
+  <use xlink:href="#tree" transform="translate(456 790)"/>
+  <use xlink:href="#tree" transform="translate(446 802)"/>
+  <use xlink:href="#tree" transform="translate(478 941)"/>
+  <use xlink:href="#tree" transform="translate(490 931)"/>
+  <use xlink:href="#tree" transform="translate(501 921)"/>
+  <use xlink:href="#tree" transform="translate(514 909)"/>
+  <use xlink:href="#tree" transform="translate(527 900)"/>
+  <use xlink:href="#tree" transform="translate(162 954)"/>
+  <use xlink:href="#tree" transform="translate(181 968)"/>
+  <use xlink:href="#tree" transform="translate(40 586)"/>
+  <use xlink:href="#tree" transform="translate(61 586)"/>
+  <use xlink:href="#tree" transform="translate(81 585)"/>
+  <use xlink:href="#tree" transform="translate(101 584)"/>
+  <use xlink:href="#tree" transform="translate(607 679)"/>
+  <use xlink:href="#tree" transform="translate(628 676)"/>
+  <use xlink:href="#tree" transform="translate(648 674)"/>
+  <use xlink:href="#tree" transform="translate(667 670)"/>
+  <use xlink:href="#tree" transform="translate(460 472)"/>
+  <use xlink:href="#tree" transform="translate(476 469)"/>
+  <use xlink:href="#tree" transform="translate(493 462)"/>
+  <use xlink:href="#tree" transform="translate(512 459)"/>
+  <use xlink:href="#tree" transform="translate(324 937)"/>
+  <use xlink:href="#tree" transform="translate(327 958)"/>
+  <use xlink:href="#tree" transform="translate(247 942)"/>
+  <use xlink:href="#tree" transform="translate(249 962)"/>
+  <use xlink:href="#tree" transform="translate(600 555)"/>
+  <use xlink:href="#tree" transform="translate(619 555)"/>
+  <use xlink:href="#tree" transform="translate(635 554)"/>
+  <use xlink:href="#tree" transform="translate(653 554)"/>
+  <use xlink:href="#tree" transform="translate(672 554)"/>
+  <use xlink:href="#tree" transform="translate(691 553)"/>
+  <use xlink:href="#tree" transform="translate(598 945)"/>
+  <use xlink:href="#tree" transform="translate(618 937)"/>
+  <use xlink:href="#tree" transform="translate(636 930)"/>
+  <use xlink:href="#tree" transform="translate(655 922)"/>
+  <use xlink:href="#tree" transform="translate(673 915)"/>
+  <use xlink:href="#tree" transform="translate(694 909)"/>
+  <use xlink:href="#tree" transform="translate(711 901)"/>
+<g fill="none" stroke-linecap="round">
+  <use xlink:href="#turn" stroke="#82a48d" stroke-width="28"/>
+  <use xlink:href="#road" stroke="#82a48d" stroke-width="39"/>
+  <use xlink:href="#turn" stroke="#e6e9dc" stroke-width="26"/>
+  <use xlink:href="#road" stroke="#e6e9dc" stroke-width="37"/>
+  <use xlink:href="#turn" stroke="#becbc6" stroke-width="20"/>
+  <use xlink:href="#road" stroke="#becbc6" stroke-width="31"/>
+  <use xlink:href="#turn" stroke="#f4f7f2" stroke-width="14"/>
+  <use xlink:href="#road" stroke="#f4f7f2" stroke-width="25"/>
+  <use xlink:href="#turn" stroke="#718296" stroke-width="12"/>
+  <use xlink:href="#road" stroke="#445465" stroke-width="23"/>
+  <use xlink:href="#road" stroke="#ecf1f6" stroke-width="1.2" stroke-dasharray="5 6"/>
+</g>
+  <circle cx="164" cy="690" r="12" fill="#445465"/>
+  <circle cx="286" cy="697" r="12" fill="#445465"/>
+  <circle cx="197" cy="815" r="12" fill="#445465"/>
+  <circle cx="276" cy="891" r="12" fill="#445465"/>
+  <circle cx="382" cy="502" r="12" fill="#445465"/>
+  <circle cx="598" cy="713" r="12" fill="#445465"/>
+  <circle cx="472" cy="717" r="12" fill="#445465"/>
+  <circle cx="410" cy="884" r="12" fill="#445465"/>
+  <circle cx="459" cy="833" r="12" fill="#445465"/>
+  <use xlink:href="#zebra" transform="translate(180.4 667.3) rotate(125.8)"/>
+  <use xlink:href="#zebra" transform="translate(626.9 715) rotate(-176.1)"/>
+  <use xlink:href="#zebra" transform="translate(401.1 912.7) rotate(-72.8)"/>
+  <use xlink:href="#zebra" transform="translate(160.9 797.9) rotate(25.4)"/>
+  <use xlink:href="#zebra" transform="translate(381.1 474) rotate(-91.8)"/>
+  <use xlink:href="#zebra" transform="translate(286.4 918.1) rotate(69)"/>
+  <use xlink:href="#zebra" transform="translate(136.1 688.2) rotate(-176.3)"/>
+  <use xlink:href="#zebra" transform="translate(162.1 716.9) rotate(90.2)"/>
+  <use xlink:href="#zebra" transform="translate(178.7 780.6) rotate(65.8)"/>
+  <use xlink:href="#zebra" transform="translate(213.3 793.4) rotate(-53)"/>
+  <use xlink:href="#zebra" transform="translate(269.1 719.4) rotate(-53)"/>
+  <use xlink:href="#zebra" transform="translate(302.4 673.1) rotate(-55.7)"/>
+  <use xlink:href="#zebra" transform="translate(372.7 528.4) rotate(-70.5)"/>
+  <use xlink:href="#zebra" transform="translate(576.5 692) rotate(-135.7)"/>
+  <use xlink:href="#zebra" transform="translate(402.7 522.3) rotate(-135.7)"/>
+  <use xlink:href="#zebra" transform="translate(569 713.9) rotate(178.2)"/>
+  <use xlink:href="#zebra" transform="translate(500 716.1) rotate(178.2)"/>
+  <use xlink:href="#zebra" transform="translate(425.3 712) rotate(-173.9)"/>
+  <use xlink:href="#zebra" transform="translate(313.8 700) rotate(-173.9)"/>
+  <use xlink:href="#zebra" transform="translate(258 695.4) rotate(-176.7)"/>
+  <use xlink:href="#zebra" transform="translate(191 691.5) rotate(-176.7)"/>
+  <use xlink:href="#zebra" transform="translate(217.1 835.9) rotate(46.2)"/>
+  <use xlink:href="#zebra" transform="translate(255.4 873.5) rotate(40.9)"/>
+  <use xlink:href="#zebra" transform="translate(426.2 734.5) rotate(159.1)"/>
+  <use xlink:href="#zebra" transform="translate(285.6 864.7) rotate(110.1)"/>
+  <use xlink:href="#zebra" transform="translate(303.9 899) rotate(16.1)"/>
+  <use xlink:href="#zebra" transform="translate(383.6 896.1) rotate(-21.6)"/>
+  <use xlink:href="#zebra" transform="translate(428 865.3) rotate(-46.1)"/>
+  <path d="M0-6v12" transform="translate(432 833.7) rotate(-0.5)" stroke="white" stroke-width="8" stroke-dasharray="2 2"/>
+  <use xlink:href="#car" transform="translate(242.2 571.1) rotate(122.9)" color="#f5f9fa"/>
+  <use xlink:href="#car" transform="translate(234.6 602.2) rotate(125.8)" color="#5facfa"/>
+  <use xlink:href="#car" transform="translate(300.1 409.6) rotate(93.1)" color="#fb735d"/>
+  <use xlink:href="#car" transform="translate(313.2 382.3) rotate(93.1)" color="#ffad44"/>
+  <use xlink:href="#car" transform="translate(664.6 711.7) rotate(-176.1)" color="#ffad44"/>
+  <use xlink:href="#car" transform="translate(694.5 713.8) rotate(-176.1)" color="#5facfa"/>
+  <use xlink:href="#car" transform="translate(673.8 724) rotate(-176.1)" color="#fb735d"/>
+  <use xlink:href="#car" transform="translate(388.3 934.5) rotate(-72.8)" color="#ffca58"/>
+  <use xlink:href="#car" transform="translate(395.3 952) rotate(-76.1)" color="#f5f9fa"/>
+  <use xlink:href="#car" transform="translate(32.2 744.3) rotate(11.1)" color="#f5f9fa"/>
+  <use xlink:href="#car" transform="translate(63.1 764.4) rotate(18.5)" color="#5facfa"/>
+  <use xlink:href="#car" transform="translate(108.8 781) rotate(21.6)" color="#fb735d"/>
+  <use xlink:href="#car" transform="translate(123.4 774.4) rotate(22.7)" color="#ffca58"/>
+  <use xlink:href="#car" transform="translate(592.4 782.4) rotate(-8.8)" color="#f5f9fa"/>
+  <use xlink:href="#car" transform="translate(628.3 791.2) rotate(-1)" color="#59cebd"/>
+  <use xlink:href="#car" transform="translate(98.8 691.6) rotate(-176.3)" color="#ffca58"/>
+  <use xlink:href="#car" transform="translate(65.6 677.8) rotate(-176.3)" color="#59cebd"/>
+  <use xlink:href="#car" transform="translate(168 769.4) rotate(69.9)" color="#5facfa"/>
+  <use xlink:href="#car" transform="translate(243.6 743.6) rotate(-53)" color="#ffad44"/>
+  <use xlink:href="#car" transform="translate(348.5 610.4) rotate(-64.5)" color="#59cebd"/>
+  <use xlink:href="#car" transform="translate(518.1 643.1) rotate(-135.7)" color="#f5f9fa"/>
+  <use xlink:href="#car" transform="translate(468.3 578.2) rotate(-135.7)" color="#5facfa"/>
+  <use xlink:href="#car" transform="translate(539.8 709) rotate(178.2)" color="#fb735d"/>
+  <use xlink:href="#car" transform="translate(379.9 712.9) rotate(-173.9)" color="#ffca58"/>
+  <use xlink:href="#car" transform="translate(215.4 687.1) rotate(-176.7)" color="#5facfa"/>
+  <use xlink:href="#car" transform="translate(244.1 855.4) rotate(43.8)" color="#f5f9fa"/>
+  <use xlink:href="#car" transform="translate(355.6 772.2) rotate(147.1)" color="#f5f9fa"/>
+  <use xlink:href="#car" transform="translate(319.7 790.8) rotate(125.6)" color="#fb735d"/>
+  <use xlink:href="#car" transform="translate(326.2 910.7) rotate(8.5)" color="#ffad44"/>
+  <use xlink:href="#car" transform="translate(432.8 851.9) rotate(-46.1)" color="#59cebd"/>
+  <use xlink:href="#car" transform="translate(429.9 764.4) rotate(147.9)" color="#ffad44"/>
+</g>
+</svg>

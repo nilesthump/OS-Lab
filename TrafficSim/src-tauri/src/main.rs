@@ -1,8 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod crossroads;
+mod session;
 
-use crossroads::{Action, Session, View};
+use session::{Action, Session, View};
 use std::{
     sync::{Arc, Mutex},
     thread,
@@ -10,11 +10,16 @@ use std::{
 };
 use tauri::State;
 
-type Shared = Arc<Mutex<Session>>;
+type Shared = Arc<Mutex<[Session; 2]>>;
 
 #[tauri::command]
-fn intersection(state: State<'_, Shared>, action: Option<Action>) -> Result<View, String> {
-    let mut session = state.lock().map_err(|_| "仿真异常，请重启应用")?;
+fn intersection(
+    state: State<'_, Shared>,
+    action: Option<Action>,
+    roundabout: Option<bool>,
+) -> Result<View, String> {
+    let mut scenes = state.lock().map_err(|_| "仿真异常，请重启应用")?;
+    let session = &mut scenes[usize::from(roundabout.unwrap_or(false))];
     if let Some(action) = action {
         session.apply(action)?;
     }
@@ -22,7 +27,7 @@ fn intersection(state: State<'_, Shared>, action: Option<Action>) -> Result<View
 }
 
 fn main() {
-    let state = Arc::new(Mutex::new(Session::default()));
+    let state = Arc::new(Mutex::new([Session::default(), Session::roundabout()]));
     let clock = Arc::downgrade(&state);
     thread::spawn(move || {
         let mut last = Instant::now();
@@ -31,7 +36,9 @@ fn main() {
             let Some(sim) = clock.upgrade() else { break };
             let Ok(mut session) = sim.lock() else { break };
             let now = Instant::now();
-            session.advance(now - last);
+            for scene in session.iter_mut() {
+                scene.advance(now - last);
+            }
             last = now;
         }
     });

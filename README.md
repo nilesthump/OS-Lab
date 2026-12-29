@@ -9,4 +9,4 @@
 | 实验 | 主题 | 技术栈 | 演示 |
 | --- | --- | --- | --- |
 | [电梯调度 · 云梯](./ElevatorSchedule/) | 进程管理、并发控制、五梯群控调度 | Rust、Tauri 2、HTML / CSS / JavaScript | [五梯群控](https://nilesthump.github.io/OS-Lab/ElevatorSchedule/) |
-| [交通仿真 · 十字路口](./TrafficSim/) | 互斥与同步、车流调度、行人优先、多视角观察 | Rust、Tauri 2、HTML / CSS / JavaScript | [十字路口](https://nilesthump.github.io/OS-Lab/TrafficSim/) |
+| [交通仿真](./TrafficSim/) | 互斥与同步、车流调度、行人优先、多视角观察 | Rust、Tauri 2、HTML / CSS / JavaScript | [复杂环岛](https://nilesthump.github.io/OS-Lab/TrafficSim/Roundabout/) · [十字路口](https://nilesthump.github.io/OS-Lab/TrafficSim/Crossroads/) |

@@ -53,7 +53,12 @@ ol:before {content: ""; position: absolute; top: 21px; bottom: 21px; left: 21px;
 main {margin-left: var(--aside); padding: clamp(24px, 4.7vh, 68px) clamp(24px, 4vw, 76px) 24px}
 .stage {width: min(100%, clamp(774px, calc(153vh - 386px), 1220px)); margin: 0 auto}
 .intro {display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px 14px; margin-bottom: clamp(18px, 2.8vh, 34px)}
-.heading {gap: 14px}
+.heading {gap: 14px; flex-wrap: wrap}
+.scenes {display: flex; gap: 3px; background: #e5ecf7; border-radius: 11px; padding: 4px}
+.scenes a {padding: 0 12px; min-height: 34px; gap: 6px; color: #51627c; font-size: 14px; line-height: 1.3; font-weight: 550; border-radius: 8px; white-space: nowrap}
+.scenes a:hover {color: var(--blue); background: #ffffff80}
+.scenes a[aria-current] {color: var(--blue); background: white; font-weight: 650; box-shadow: 0 1px 4px #203d731b}
+.scenes svg {width: 18px; height: 18px}
 h1 {font-size: clamp(27px, 2.24vw, 36px); letter-spacing: -.03em; line-height: 1.35; font-weight: 700}
 .badge {color: #315fd2; background: #e5edff; border-radius: 6px; font-weight: 550; font-size: 12px; padding: 5px 9px; gap: 6px; white-space: nowrap}
 .badge svg {width: 15px; height: 15px}
@@ -128,6 +133,8 @@ input[type=range]::-moz-range-thumb {height: 12px; width: 12px; border: 0; borde
   .intro {display: flex; flex-direction: column; align-items: stretch; gap: 8px}
   main {padding: 21px 16px}
   .heading {gap: 10px}
+  .scenes {margin-left: auto; padding: 3px}
+  .scenes a {min-height: 36px; padding: 0 10px; font-size: 13px}
   h1 {font-size: clamp(21px, 5.7vw, 26px)}
   .intro p {order: 1; font-size: 13px}
   .actions {order: 2; margin-top: 5px; gap: 10px}
@@ -140,4 +147,8 @@ input[type=range]::-moz-range-thumb {height: 12px; width: 12px; border: 0; borde
   .controls svg {width: 18px}
   #pip-mode {display: none}
   .badge {padding: 4px 7px; font-size: 11px}
+}
+@media(max-width: 335px) {
+  .scenes {width: 100%}
+  .scenes a {flex: 1; justify-content: center}
 }

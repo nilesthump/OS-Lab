@@ -218,7 +218,7 @@ function block(g,project,sx,sy,index) {
 
 // The perimeter is ordered counter-clockwise in local vehicle coordinates.
 // Back-face culling keeps the visible flank correct throughout a turn.
-function car(g,project,x,y,angle,data,tick,selected) {
+export function car(g,project,x,y,angle,data,tick,selected) {
   const c = Math.cos(angle), s = Math.sin(angle);
   const p = (u,v,h=0) => project(x+s*u-c*v, y+c*u+s*v, h);
   const paint = data.special ? "#f8fdff" : colors[data.id%6];
@@ -265,7 +265,10 @@ function car(g,project,x,y,angle,data,tick,selected) {
   }
   rect(g,p,-.61,-.85,1.22,1.28,"#20394e",1.55);
   const turn = data.turn==="straight" ? 0 : data.turn==="left" ? -1 : 1;
-  const arrow = turn === 0 ?
+  const arrow = data.turn === "uturn" ?
+    [[.38,-.67],[.38,.05],[.2,.24],[-.2,.24],[-.38,.05],[-.38,-.27],[-.56,-.27],[-.29,-.63],
+     [-.02,-.27],[-.19,-.27],[-.19,0],[-.11,.06],[.11,.06],[.19,0],[.19,-.67]] :
+    turn === 0 ?
     [[-.1,-.65],[.1,-.65],[.1,-.1],[.41,-.1],[0,.27],[-.41,-.1],[-.1,-.1]] :
     [[-.26,-.64],[-.26,.01],[.1,.01],[.1,.2],[.48,-.11],[.1,-.45],[.1,-.22],[-.05,-.22],[-.05,-.64]];
   poly(g,arrow.map(([u,v])=>p(turn ? turn*u : u,v,1.56)),"#fff");
@@ -278,7 +281,7 @@ function car(g,project,x,y,angle,data,tick,selected) {
   }
 }
 
-function person(g,p,x,y,ped,tick) {
+export function person(g,p,x,y,ped,tick) {
   const scale = Math.abs(p(x+1,y)[0]-p(x,y)[0]);
   const stride = ped.crossing ? Math.sin(tick*.34+ped.id)*.29 : .08;
   const foot = p(x,y);
@@ -343,7 +346,7 @@ export function drawPerspective(canvas, state, approach) {
   const w=Math.round(canvas.clientWidth*dpr), h=Math.round(canvas.clientHeight*dpr);
   if(!w || !h) return;
   let view=views.get(canvas);
-  if(!view || view.approach!==approach || view.width!==w || view.height!==h) {
+  if(!view || view.approach!==approach || view.width!==w || view.height!==h || canvas.width!==w || canvas.height!==h) {
     canvas.width=w;
     canvas.height=h;
     view=camera(canvas,approach,w,h);
