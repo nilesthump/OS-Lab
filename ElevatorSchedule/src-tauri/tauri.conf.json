@@ -1,0 +1,28 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "ElevatorSchedule",
+  "version": "2.0.0",
+  "identifier": "com.nilesthump.elevatorschedule",
+  "build": { "frontendDist": "../ui" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "title": "云梯 · 电梯群控模拟器",
+        "width": 1340, "height": 860,
+        "minWidth": 860, "minHeight": 630,
+        "center": true,
+        "resizable": true,
+        "backgroundColor": "#f5f6f9"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; base-uri 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "deb"],
+    "icon": ["icons/icon.png", "icons/icon.ico"]
+  }
+}

@@ -1,0 +1,19 @@
+[package]
+name = "elevator-schedule"
+version = "2.0.0"
+edition = "2021"
+description = "Five-car elevator dispatch simulator"
+license = "MIT"
+default-run = "elevator-schedule"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+elevator-engine = { path = "../engine", features = ["serde"] }
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]

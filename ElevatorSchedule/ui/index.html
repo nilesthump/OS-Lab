@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>云梯 · 电梯群控模拟器</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <svg aria-hidden="true" class="sprites" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3.5"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4v16l13-8z" fill="currentColor"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v1M16 5a3.5 3.5 0 0 1 0 6.5M18 14a5 5 0 0 1 4 5v1"/></symbol>
+    <symbol id="i-brake" viewBox="0 0 24 24"><path d="M8 2h8l6 6v8l-6 6H8l-6-6V8z"/><path d="M12 7v6M12 17v.1" stroke-width="2.5"/></symbol>
+    <symbol id="i-door-open" viewBox="0 0 24 24"><path d="M2 4v16M22 4v16M10 7l-5 5 5 5zM14 7l5 5-5 5z"/></symbol>
+    <symbol id="i-door-close" viewBox="0 0 24 24"><path d="M2 4v16M22 4v16M5 7l5 5-5 5zM19 7l-5 5 5 5z"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="i-log" viewBox="0 0 24 24"><path d="M4 4h16v17H4zM8 9h8M8 13h8M8 17h5"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3c-1 .4-1 1-1 2M12 17v.1"/></symbol>
+  </svg>
+  <header>
+    <div class="wrap top">
+      <div class="brand"><img src="mark.svg" alt="">云梯<span>电梯群控模拟器</span></div>
+      <div class="toolbar">
+        <div class="clock" title="模拟运行时间"><svg><use href="#i-clock"/></svg><time id="clock">00:00:00</time></div>
+        <div id="speed" role="group" aria-label="模拟倍速">
+          <button data-speed="1" aria-pressed="true">1×</button><button data-speed="2">2×</button><button data-speed="5">5×</button>
+        </div>
+        <button class="square" id="pause" title="暂停模拟" aria-label="暂停模拟"><svg><use href="#i-pause"/></svg></button>
+        <button class="square" id="reset" title="重置模拟" aria-label="重置模拟"><svg><use href="#i-reset"/></svg></button>
+        <button class="primary" id="traffic" aria-pressed="false"><svg><use href="#i-users"/></svg><span>模拟客流</span></button>
+        <button class="square plain" id="help" aria-label="操作说明" title="操作说明"><svg><use href="#i-help"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="monitor" aria-label="井道监控">
+      <div class="monitor-head">
+        <h2>井道监控</h2>
+        <span id="online" class="live">5 台在线</span>
+        <div class="legends"><span>梯内选层</span><span>楼层外呼</span><span>紧急制动</span></div>
+      </div>
+      <div id="overview">
+        <div class="landing-title"><span>楼层</span><span>外呼</span></div>
+        <div id="halls"></div>
+        <div id="levels" aria-hidden="true"></div>
+      </div>
+    </section>
+    <aside>
+      <section class="console card">
+        <div class="section-title">
+          <h2>轿厢控制</h2>
+          <div class="select">
+            <select id="car-select" aria-label="选择控制的电梯">
+              <option value="1">1 号梯</option><option value="2">2 号梯</option>
+              <option value="3" selected>3 号梯</option><option value="4">4 号梯</option>
+              <option value="5">5 号梯</option>
+            </select>
+            <svg><use href="#i-down"/></svg>
+          </div>
+        </div>
+        <div class="display">
+          <div class="readout"><b id="floor">10</b><span>F</span><span id="mode">待机</span></div>
+          <div id="next">暂无停靠任务</div>
+        </div>
+        <div class="floor-title">选择楼层<span id="count"></span></div>
+        <div id="keypad" role="group" aria-label="梯内选层"></div>
+        <div class="doors">
+          <button id="open"><svg><use href="#i-door-open"/></svg>开门</button>
+          <button id="close"><svg><use href="#i-door-close"/></svg>关门</button>
+        </div>
+        <button id="emergency"><svg><use href="#i-brake"/></svg><span>紧急制动</span></button>
+      </section>
+      <section class="card stats">
+        <div class="section-title">
+          <h2>调度统计</h2>
+          <button id="history">呼叫记录<svg><use href="#i-right"/></svg></button>
+        </div>
+        <div class="metrics">
+          <div><span>等待中</span><b id="waiting">0</b></div>
+          <div><span>已响应</span><b id="served">0</b></div>
+          <div title="已响应外呼从登记到开门的平均模拟时长"><span>平均等待</span><b id="average">—</b><small>秒</small></div>
+        </div>
+      </section>
+    </aside>
+  </main>
+  <dialog id="records" aria-labelledby="record-title">
+    <div class="section-title"><h2 id="record-title">呼叫记录</h2><button class="dismiss" aria-label="关闭"><svg><use href="#i-close"/></svg></button></div>
+    <div id="tabs"><button aria-pressed="true" data-tab="calls">等待中</button><button aria-pressed="false" data-tab="recent">最近响应</button></div>
+    <div class="table-wrap"><table><thead><tr><th>呼叫楼层</th><th>方向</th><th>分配电梯</th><th>等待时间</th></tr></thead><tbody></tbody></table></div>
+    <p class="footnote"></p>
+  </dialog>
+  <dialog id="confirm-reset" aria-labelledby="reset-title">
+    <h2 id="reset-title">重置模拟？</h2>
+    <p>五台电梯将回到初始楼层，清空全部任务和统计，并关闭模拟客流。</p>
+    <div class="actions"><button class="dismiss">取消</button><button class="primary" id="reset-yes">确认重置</button></div>
+  </dialog>
+  <dialog id="guide" aria-labelledby="help-title">
+    <div class="section-title"><h2 id="help-title">操作说明</h2><button class="dismiss" aria-label="关闭"><svg><use href="#i-close"/></svg></button></div>
+    <h3>楼层外呼</h3><p>点击楼层旁的上、下箭头呼叫电梯。亮起的按钮表示正在等待，井道中的黄色标记表示接客楼层。</p>
+    <h3>轿厢控制</h3><p>点击井道或下拉列表切换电梯。可连续选择多个目的层，蓝色标记表示梯内选层。电梯平层时可开门，开门 2 秒后自动关闭。</p>
+    <h3>紧急制动</h3><p>急停会冻结该梯并改派它的外呼。再次点击同一按钮恢复运行，继续原有内选任务。全部急停时，新外呼会保留在队列中。</p>
+    <h3>客流与计时</h3><p>模拟客流会持续发出外呼并在上梯时自动选层。关闭后，现有任务会继续执行。每 0.1 模拟秒为一个周期，平均等待按已响应的外呼计算。暂停冻结全局时钟，仍可手动操作。</p>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>
