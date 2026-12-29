@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>$title · OS-Lab 实机演示</title>
+  <meta name="description" content="$description">
+  <link rel="icon" href="${root}shared/mark.svg">
+  <link rel="stylesheet" href="${root}shared/site.css">
+  <script defer src="${root}shared/player.js"></script>
+  <noscript><style>
+    #contents, #mobile, #dismiss, .illustration, .note {display: none!important}
+    #sidebar {position: static; visibility: visible; width: auto; transform: none}
+    #sidebar nav {display: flex; align-items: center; flex-wrap: wrap}
+    #sidebar nav a {margin: 0}
+    .mast, .repo {display: none}
+    main {margin: 0}
+  </style></noscript>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+  <symbol id="ElevatorSchedule" viewBox="0 0 24 24"><rect x="3" y="2" width="18" height="20" rx="3"/><path d="M9 16V8l-3 3m3-3 3 3m3-3v8l3-3m-3 3-3-3"/></symbol>
+  <symbol id="TrafficSim" viewBox="0 0 24 24"><path d="M3 8h3q2 0 2-2V3m8 0v3q0 2 2 2h3m0 8h-3q-2 0-2 2v3M8 21v-3q0-2-2-2H3M12 3v2m9 7h-2m-7 9v-2m-9-7h2"/></symbol>
+  <symbol id="right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="menu" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+  <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5H6m13 0v13"/></symbol>
+  <symbol id="github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .6a11.7 11.7 0 0 0-3.7 22.8c.6.1.8-.2.8-.6V20c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.8-1.3-1.8-1.1-.7 0-.7 0-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.6-.3-5.4-1.3-5.4-5.8 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.3 1.2a11.8 11.8 0 0 1 5.9 0C17.3 4.3 18.3 4.6 18.3 4.6c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.9 1.2 3.2 0 4.5-2.7 5.5-5.4 5.8.5.4.9 1.1.9 2.2v3.9c0 .4.2.7.8.6A11.7 11.7 0 0 0 12 .6Z"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></symbol>
+  <symbol id="code" viewBox="0 0 24 24"><path d="m6 7-5 5 5 5M18 7l5 5-5 5M14 4l-4 16"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 4.5Q6 2 8 3l13 8q1.5 1 0 2L8 21q-2 1-2-1.5Z"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4.5" d="M7 5v14M17 5v14"/></symbol>
+  <symbol id="fullscreen" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+  <symbol id="shrink" viewBox="0 0 24 24"><path d="M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5"/></symbol>
+  <symbol id="pip" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><rect fill="currentColor" x="12" y="12" width="6" height="4"/></symbol>
+  <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.3"/></symbol>
+  <symbol id="film" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-3v10l-6-3"/></symbol>
+</svg>
+<header id="mobile">
+  <button id="open" aria-controls="sidebar" aria-expanded="false" aria-label="选择项目"><svg><use href="#menu"/></svg></button>
+  <a class="brand" href="$root"><img src="${root}shared/mark.svg" alt="">OS-Lab</a>
+</header>
+<div id="backdrop" hidden></div>
+<aside id="sidebar" aria-label="项目与章节">
+  <div class="mast">
+    <a class="brand" href="$root"><img src="${root}shared/mark.svg" alt="">OS-Lab</a>
+    <button id="dismiss" aria-label="关闭侧栏"><svg><use href="#close"/></svg></button>
+  </div>
+  <nav aria-label="切换项目">
+    <h2>项目目录</h2>
+    $nav
+  </nav>
+  <div id="contents">
+    <h2>演示章节</h2>
+    <ol>$chapters</ol>
+  </div>
+  <div class="space"></div>
+  <img class="illustration" src="${directory}city.svg" alt="">
+  <a class="repo" href="https://github.com/nilesthump/OS-Lab" target="_blank" rel="noopener">
+    <svg><use href="#github"/></svg>GitHub 仓库<svg class="chevron"><use href="#external"/></svg>
+  </a>
+</aside>
+<main>
+  <div class="stage">
+    <div class="intro">
+      <div class="heading">
+        <h1>$title</h1>
+        <span class="badge"><svg><use href="#film"/></svg>实机演示</span>
+      </div>
+      <div class="actions">
+        <a class="source" href="https://github.com/nilesthump/OS-Lab/tree/master/$slug" target="_blank" rel="noopener"><svg><use href="#code"/></svg>项目源码</a>
+        <a class="download" href="${directory}${slug}.mp4" download><svg><use href="#download"/></svg>下载视频</a>
+      </div>
+      <p>$description</p>
+    </div>
+    <section id="player" aria-label="$name 实机演示视频" style="--ratio:$width / $height">
+      <div id="picture">
+        <video width="$width" height="$height" aria-label="$title" controls muted playsinline preload="metadata" poster="${directory}poster.jpg" src="${directory}${slug}.mp4"></video>
+        <button id="cover" aria-label="播放实机演示" hidden><svg><use href="#play"/></svg></button>
+      </div>
+      <div class="controls" hidden>
+        <button id="toggle" title="播放 (空格)" aria-label="播放"><svg><use href="#play"/></svg></button>
+        <span id="clock"><time id="current">00:00</time><span>/</span><time id="duration">$duration</time></span>
+        <div class="slider">
+          <div class="rail"></div>
+          <input type="range" value="0" min="0" max="1" step="0.01" aria-label="视频进度">
+        </div>
+        <label id="speed"><span>1×</span><select aria-label="视频播放速度">
+          <option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option>
+          <option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option>
+        </select></label>
+        <button id="pip-mode" title="画中画" aria-label="画中画"><svg><use href="#pip"/></svg></button>
+        <button id="expand" title="全屏 (F)" aria-label="全屏"><svg><use href="#fullscreen"/></svg></button>
+      </div>
+    </section>
+    <div class="note"><svg><use href="#info"/></svg><p id="explanation">$first_note</p></div>
+    <div id="mobile-chapters"></div>
+  </div>
+</main>
+</body>
+</html>
