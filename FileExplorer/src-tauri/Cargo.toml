@@ -1,0 +1,18 @@
+[package]
+name = "file-explorer"
+version = "1.0.0"
+edition = "2021"
+description = "Single-volume text file manager"
+license = "MIT"
+default-run = "file-explorer"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+explorer-engine = { path = "../engine" }
+tauri = { version = "2", features = [] }
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]

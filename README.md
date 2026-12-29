@@ -10,3 +10,4 @@
 | --- | --- | --- | --- |
 | [电梯调度 · 云梯](./ElevatorSchedule/) | 进程管理、并发控制、五梯群控调度 | Rust、Tauri 2、HTML / CSS / JavaScript | [五梯群控](https://nilesthump.github.io/OS-Lab/ElevatorSchedule/) |
 | [交通仿真](./TrafficSim/) | 互斥与同步、车流调度、行人优先、多视角观察 | Rust、Tauri 2、HTML / CSS / JavaScript | [复杂环岛](https://nilesthump.github.io/OS-Lab/TrafficSim/Roundabout/) · [十字路口](https://nilesthump.github.io/OS-Lab/TrafficSim/Crossroads/) |
+| [文件资源管理器](./FileExplorer/) | 文件系统、目录与空间管理、ZIP 压缩和持久化 | Rust、Tauri 2、HTML / CSS / JavaScript | [文件管理](https://nilesthump.github.io/OS-Lab/FileExplorer/) |

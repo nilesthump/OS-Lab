@@ -16,6 +16,7 @@ PROJECTS = {
         "Roundabout": ("复杂环岛", "Roundabout"),
         "Crossroads": ("十字路口", ""),  # Preserve the original MP4 and poster URLs.
     },
+    "FileExplorer": {"": ("", "")},
 }
 
 

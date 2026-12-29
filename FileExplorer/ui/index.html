@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>文件资源管理器 · OS-Lab</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="render.css">
+  <script type="module" src="main.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><svg class="logo" aria-hidden="true"><use href="#a-logo"/></svg><b id="app-title">文件资源管理器</b></div>
+    <div class="navigation row">
+      <button class="icon" data-action="back" data-glyph="back" title="后退  Alt + ←"></button>
+      <button class="icon" data-action="forward" data-glyph="forward" title="前进  Alt + →"></button>
+      <button class="icon" data-action="up" data-glyph="up" title="上一级  Alt + ↑"></button>
+      <div class="address row" id="address">
+        <nav id="crumbs" aria-label="当前位置"></nav>
+        <input type="text" id="path" autocomplete="off" spellcheck="false" aria-label="输入目录路径" hidden>
+        <button class="icon" data-action="refresh" data-glyph="refresh" title="刷新  F5"></button>
+      </div>
+      <div class="search row">
+        <span data-glyph="search"></span>
+        <input type="text" id="search" aria-label="搜索文件名" autocomplete="off" placeholder="搜索文件和文件夹">
+        <button class="icon small" data-action="clear" data-glyph="close" title="清除搜索" hidden></button>
+        <kbd>Ctrl F</kbd>
+      </div>
+      <button class="icon primary-only" data-action="keys" data-glyph="key" title="快捷键"></button>
+    </div>
+  </header>
+  <div id="layout">
+    <aside class="rail">
+      <section>
+        <div class="eyebrow">工作区</div>
+        <button id="home" class="place" data-action="home" data-glyph="home">我的文件</button>
+        <button id="bin" class="place primary-only" data-action="bin" data-glyph="trash">回收站<span id="bin-count"></span></button>
+      </section>
+      <div class="eyebrow directories">文件夹</div>
+      <nav id="tree" aria-label="文件夹目录"></nav>
+      <section class="capacity">
+        <div class="row drive"><span data-glyph="drive"></span>本地磁盘<span id="ratio"></span></div>
+        <div id="usage" role="progressbar" aria-label="磁盘空间" aria-valuemin="0" aria-valuemax="100"><div></div></div>
+        <div id="detail"></div>
+      </section>
+    </aside>
+    <main class="main">
+      <div class="page-title row">
+        <h1 id="heading">我的文件</h1><span id="count"></span>
+        <div class="spacer"></div>
+        <button class="icon" data-action="sort" data-glyph="sort" title="排序方式"></button>
+        <div class="segmented row">
+          <button class="icon" data-action="list" data-glyph="list" title="列表视图"></button>
+          <button class="icon" data-action="grid" data-glyph="grid" title="图标视图"></button>
+        </div>
+      </div>
+      <div id="tools" class="toolbar row primary-only">
+        <button class="primary" id="new" data-action="new"><span data-glyph="plus"></span>新建<span data-glyph="down"></span></button>
+        <i></i>
+        <button class="icon" data-action="cut" data-glyph="cut" title="剪切  Ctrl + X"></button>
+        <button class="icon" data-action="copy" data-glyph="copy" title="复制  Ctrl + C"></button>
+        <button class="icon" data-action="paste" data-glyph="paste" title="粘贴  Ctrl + V"></button>
+        <button class="icon" data-action="rename" data-glyph="rename" title="重命名  F2"></button>
+        <button class="icon" data-action="shortcut" data-glyph="shortcut" title="创建快捷方式"></button>
+        <button class="icon destructive" data-action="trash" data-glyph="trash" title="移到回收站  Delete"></button>
+        <i></i>
+        <button class="zip" data-action="compress" data-glyph="zip" title="压缩到…"><span>压缩</span></button>
+        <button class="zip" data-action="extract" data-glyph="extract" title="解压到…"><span>解压</span></button>
+      </div>
+      <div id="archive-tools" class="toolbar row" hidden><button class="primary" data-action="copy" data-glyph="copy">复制</button><span>只读压缩包 · 复制到普通目录后可打开文件</span></div>
+      <div id="bin-tools" class="toolbar row" hidden>
+        <button class="primary" data-action="restore" data-glyph="restore">恢复所选</button>
+        <button class="danger-label" data-action="empty" data-glyph="trash">清空回收站</button>
+      </div>
+      <div id="files" role="listbox" aria-label="文件和文件夹" aria-multiselectable="true" tabindex="0"></div>
+      <div class="summary row">
+        <span id="selected"></span>
+        <button id="clip" data-action="cancelClip" title="清除剪贴板" hidden></button>
+      </div>
+    </main>
+    <section id="preview" class="primary-only" aria-label="文件预览和编辑"></section>
+  </div>
+  <footer id="picker-bar" class="row" hidden>
+    <label for="destination">已选目录</label>
+    <input id="destination" type="text" spellcheck="false" autocomplete="off" placeholder="输入绝对目录路径">
+    <button data-action="cancelPick" class="secondary">取消</button>
+    <button data-action="choose" class="primary">选择此目录</button>
+  </footer>
+  <div id="menu" role="menu" hidden></div>
+  <div id="notice" role="status" hidden></div>
+  <dialog id="modal" aria-labelledby="question">
+    <form id="form">
+      <div class="modal-title row"><h2 id="question"></h2><button class="icon" type="button" data-glyph="close" title="关闭"></button></div>
+      <div id="fields"></div>
+      <p role="alert" id="problem"></p>
+      <div class="row controls">
+        <button type="button" id="cancel" class="secondary">取消</button>
+        <button type="button" id="alternate" hidden></button>
+        <button type="submit" id="ok" class="primary">确定</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

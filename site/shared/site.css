@@ -102,6 +102,21 @@ input[type=range]::-moz-range-thumb {height: 12px; width: 12px; border: 0; borde
 #player:fullscreen #picture {flex: 1; aspect-ratio: auto; min-height: 0}
 .note {margin-top: 21px; color: #53637e; gap: 9px; line-height: 1.7; font-size: 14px; align-items: flex-start; min-height: 2em}
 .note svg {margin-top: 3px; width: 18px; height: 18px; color: #5378cf}
+@media (min-width: 901px) and (max-width: 1280px) {
+  nav a, .repo {padding-inline: 10px; gap: 8px}
+}
+@media (min-width: 901px) and (max-height: 900px) {
+  .mast {min-height: 76px}
+  nav {padding-block: 10px 18px}
+  nav a {padding-block: 10px}
+  #contents {padding-block: 18px 8px}
+  #contents button {min-height: 38px}
+  #contents button:before {top: calc(50% - 3.5px)}
+  ol:before {top: 19px; bottom: 19px}
+}
+@media (min-width: 901px) and (max-height: 745px) {
+  .illustration {display: none}
+}
 @media(max-height: 800px) and (min-width: 901px) {
   main {padding-top: 25px}
   .stage {width: min(100%, max(748px, calc(153vh - 333px)))}

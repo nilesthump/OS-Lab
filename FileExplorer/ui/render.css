@@ -1,0 +1,113 @@
+.fx-render {
+  display: flow-root;
+  min-width: 0;
+  color: #354055;
+  font-size: 14px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.fx-render :is(h1,h2,h3,h4,h5,h6) {
+  color: #20293d;
+  font-weight: 650;
+  letter-spacing: -.015em;
+  line-height: 1.45;
+  margin: 1.3em 0 .55em;
+}
+.fx-render h1 {font-size: 22px}
+.fx-render h2 {font-size: 18px}
+.fx-render h3 {font-size: 16px}
+.fx-render :is(h4,h5,h6) {font-size: 14px}
+.fx-render :is(p,ul,ol,dl,blockquote,.fx-scroll,pre) {margin: 0 0 1em}
+.fx-render :is(ul,ol) {display: block; padding-left: 1.55em}
+.fx-render ul {list-style: disc}
+.fx-render ol {list-style: decimal}
+.fx-render li {display: list-item; margin: .24em 0}
+.fx-render li::marker, .fx-render .fx-label {color: #5a54df}
+.fx-render .fx-task {list-style: none; position: relative}
+.fx-render .fx-box {
+  position: absolute;
+  top: 6px;
+  left: -21px;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 1px solid #5a54df;
+  color: white;
+  background: #5a54df;
+  line-height: 12px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+}
+.fx-render .fx-box:empty {border-color: #bac2d2; background: none}
+.fx-render hr {margin: 1.25em 0; border: 0; border-top: 1px solid #e6eaf1}
+.fx-render :is(b,strong,dt) {color: #20293d; font-weight: 650}
+.fx-render blockquote {
+  background: #f5f5ff;
+  border-left: 3px solid #8079ed;
+  border-radius: 0 7px 7px 0;
+  padding: .65em 1em;
+  color: #474a70;
+}
+.fx-render :is(pre,code,kbd) {
+  font-family: 'Cascadia Code', Consolas, 'SFMono-Regular', 'Liberation Mono', monospace;
+  font-size: 13px;
+  tab-size: 4;
+}
+.fx-render :is(code,kbd) {
+  color: #554dc8;
+  padding: 2px 4px;
+  background: #efefff;
+  border-radius: 4px;
+}
+.fx-render pre {
+  max-width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 12px 14px;
+  border: 1px solid #e6eaf1;
+  border-radius: 9px;
+  background: #f8f9fc;
+  color: #29364c;
+  line-height: 1.65;
+}
+.fx-render pre code {background: none; color: inherit; padding: 0}
+.fx-render .fx-plain {
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+}
+.fx-render .fx-comment {color: #667688; font-style: italic}
+.fx-render .fx-string {color: #0a7963}
+.fx-render .fx-keyword {color: #7441ba; font-weight: 600}
+.fx-render .fx-number {color: #ac5319}
+.fx-render .fx-key {color: #2859ba}
+.fx-render .fx-scroll {
+  max-width: 100%;
+  overflow: auto;
+  border: 1px solid #e6eaf1;
+  border-radius: 9px;
+}
+.fx-render table {width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.6}
+.fx-render :is(td,th) {
+  padding: 8px 12px;
+  max-width: 220px;
+  width: auto;
+  text-align: left;
+  vertical-align: top;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+.fx-render :is(td,th) + :is(td,th) {border-left: 1px solid #e6eaf1}
+.fx-render th {font-weight: 600; color: #454a68; background: #f1f2fa}
+.fx-render tbody :is(td,th) {border-top: 1px solid #e6eaf1}
+.fx-render tbody tr:nth-child(even) {background: #fafbfe}
+.fx-render tbody tr:hover {background: #f7f7ff}
+.fx-render .fx-note {color: #677389; font-size: 13px; line-height: 1.6}
+.fx-render > :first-child, .fx-render :is(section,article,blockquote) > :first-child {margin-top: 0}
+.fx-render > :last-child, .fx-render :is(section,article,blockquote) > :last-child {margin-bottom: 0}

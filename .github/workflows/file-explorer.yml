@@ -1,0 +1,48 @@
+name: FileExplorer
+
+on:
+  push:
+    branches: [master]
+    paths: ["FileExplorer/**", ".github/workflows/file-explorer.yml"]
+  pull_request:
+    paths: ["FileExplorer/**", ".github/workflows/file-explorer.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    defaults:
+      run:
+        working-directory: FileExplorer
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Tauri dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libssl-dev libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev librsvg2-dev libxdo-dev
+      - name: Set up Rust
+        run: rustup toolchain install stable --profile minimal --no-self-update
+      - name: Test engine and desktop app
+        run: cargo +stable test --locked --workspace ${{ runner.os == 'Windows' && '--release' || '' }}
+      - name: Build Windows executable
+        if: runner.os == 'Windows'
+        run: cargo +stable build --locked --release -p file-explorer
+      - name: Upload portable Windows build
+        if: runner.os == 'Windows' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: FileExplorer-windows-x64
+          path: FileExplorer/target/release/file-explorer.exe
+          if-no-files-found: error
