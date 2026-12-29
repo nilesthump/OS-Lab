@@ -52,13 +52,13 @@ ol:before {content: ""; position: absolute; top: 21px; bottom: 21px; left: 21px;
 .repo {margin: 0 0 16px; font-size: 14px; gap: 12px; border-top: 1px solid var(--line); border-radius: 0; padding-top: 20px}
 main {margin-left: var(--aside); padding: clamp(24px, 4.7vh, 68px) clamp(24px, 4vw, 76px) 24px}
 .stage {width: min(100%, clamp(774px, calc(153vh - 386px), 1220px)); margin: 0 auto}
-.intro {display: grid; grid-template-columns: auto max-content; align-items: center; gap: 10px 14px; margin-bottom: clamp(18px, 2.8vh, 34px)}
+.intro {display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px 14px; margin-bottom: clamp(18px, 2.8vh, 34px)}
 .heading {gap: 14px}
 h1 {font-size: clamp(27px, 2.24vw, 36px); letter-spacing: -.03em; line-height: 1.35; font-weight: 700}
 .badge {color: #315fd2; background: #e5edff; border-radius: 6px; font-weight: 550; font-size: 12px; padding: 5px 9px; gap: 6px; white-space: nowrap}
 .badge svg {width: 15px; height: 15px}
 .intro p {font-size: 15px; line-height: 1.7; color: var(--muted); grid-column: 1 / -1}
-.actions {gap: 12px}
+.actions {gap: 12px; justify-self: end}
 .actions a {border-radius: 9px; padding: 11px 15px; gap: 9px; font-size: 14px; font-weight: 550; line-height: 18px}
 .actions svg {width: 18px; height: 18px}
 .source {background: #fff; border: 1px solid #d7e0ed; box-shadow: 0 2px 4px #162c6305; color: #354561}
@@ -74,7 +74,7 @@ video {display: block; object-fit: contain; width: 100%; height: 100%; position:
 #cover {position: absolute; inset: 0; display: grid; place-items: center; background: #0a16331c}
 #cover:hover {background: #0a163312}
 #cover svg {
-  width: clamp(54px, 5.4vw, 80px); height: auto; color: var(--blue); background: #fff; border-radius: 50%; padding: 18px;
+  --diameter: clamp(54px, 5.4vw, 80px); width: var(--diameter); height: var(--diameter); color: var(--blue); background: #fff; border-radius: 50%; padding: 18px;
   box-shadow: 0 5px 26px #0a204642, 0 0 0 7px #fff3; transition: transform .2s;
 }
 #cover:hover svg {transform: scale(1.06)}

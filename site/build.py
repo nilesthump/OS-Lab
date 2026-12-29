@@ -1,4 +1,5 @@
 """Build a self-contained OS-Lab Pages site. Only _site is deployed."""
+from hashlib import sha256
 from html import escape
 import json
 from pathlib import Path
@@ -23,6 +24,11 @@ def timestamp(seconds):
     return f"{minutes:02}:{rest:02}"
 
 
+def versioned(filename):
+    data = (ROOT / "shared" / filename).read_bytes()
+    return f"shared/{filename}?v={sha256(data).hexdigest()[:10]}"
+
+
 def render(slug, prefix):
     project = projects[slug]
     navigation = []
@@ -40,6 +46,7 @@ def render(slug, prefix):
             f'<span>{escape(label)}</span><small>{timestamp(time)}</small></button></li>'
         )
     return template.substitute(
+        css=versioned("site.css"), script=versioned("player.js"),
         root=prefix, slug=slug, directory=f"{prefix}{slug}/",
         nav="\n".join(navigation), chapters="\n".join(chapters),
         name=escape(project["name"]), title=escape(project["title"]),
