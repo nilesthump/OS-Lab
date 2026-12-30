@@ -20,6 +20,7 @@ PROJECTS = {
         "": ("常用操作", ""),  # The original recording lives at the project URL.
         "MultiWindow": ("多窗口协作", "MultiWindow"),
     },
+    "RustOS": {"": ("", "")},
 }
 
 

@@ -1,0 +1,4 @@
+/target/
+/disk.img
+__pycache__/
+*.log

@@ -11,8 +11,9 @@
 | [交通仿真 · 十字路口](https://nilesthump.github.io/OS-Lab/TrafficSim/Crossroads/) | 车流编辑、俯视与四向观察、单步和全部通过 | 1380 × 880 |
 | [文件资源管理器 · 常用操作](https://nilesthump.github.io/OS-Lab/FileExplorer/) | 单分区容量、文本预览与编辑、文件归档和回收站恢复 | 1380 × 880 |
 | [文件资源管理器 · 多窗口协作](https://nilesthump.github.io/OS-Lab/FileExplorer/MultiWindow/) | 跨窗口拖动单个或多选项目、复制粘贴、回收站与分区用量同步 | 2400 × 880 |
+| [RustOS](https://nilesthump.github.io/OS-Lab/RustOS/) | QEMU 启动、用户态调度、内存隔离、文件与网络命令 | 1380 × 880 |
 
-视频录制自 Linux 上运行的 Rust + Tauri 桌面窗口，保留实际鼠标操作。MP4 使用 H.264，无音轨。播放器倍速会改变视频播放速度，画面中的倍速操作只改变程序内部的仿真时钟。
+RustOS 演示来自 QEMU 的串口输入和输出，其余视频录制自 Linux 上运行的 Rust + Tauri 桌面窗口。MP4 使用 H.264，无音轨。播放器倍速会改变视频播放速度，画面中的倍速操作只改变程序内部的仿真时钟。
 
 ## 本地预览
 
@@ -25,7 +26,7 @@ python3 -m http.server 8000 --directory site/_site
 
 ## 更新演示
 
-素材分别保存在 [ElevatorSchedule](./ElevatorSchedule/)、[TrafficSim/Roundabout](./TrafficSim/Roundabout/)、[TrafficSim](./TrafficSim/)、[FileExplorer](./FileExplorer/) 和 [FileExplorer/MultiWindow](./FileExplorer/MultiWindow/) 目录。十字路口与文件管理器常用操作保留原有视频和封面地址。各目录均包含同名 MP4、原画面封面 `poster.jpg`、侧栏插图 `city.svg` 和章节数据 `project.json`。换片后同步修改分辨率、总时长和章节。章节三项依次为起点秒数、标题和操作说明，可精确到小数秒。
+素材分别保存在 [ElevatorSchedule](./ElevatorSchedule/)、[TrafficSim/Roundabout](./TrafficSim/Roundabout/)、[TrafficSim](./TrafficSim/)、[FileExplorer](./FileExplorer/)、[FileExplorer/MultiWindow](./FileExplorer/MultiWindow/) 和 [RustOS](./RustOS/) 目录。十字路口与文件管理器常用操作保留原有视频和封面地址。各目录均包含同名 MP4、原画面封面 `poster.jpg`、侧栏插图 `city.svg` 和章节数据 `project.json`。换片后同步修改分辨率、总时长和章节。章节三项依次为起点秒数、标题和操作说明，可精确到小数秒。
 
 在 [build.py](./build.py) 的 `PROJECTS` 中登记项目及其演示。键为网址中的子目录名，值指定显示名称和相对项目目录的素材子目录。第一个项目同时生成站点首页，各项目的首个演示同时生成项目首页。若首个演示只需使用项目网址，可像「常用操作」一样使用空键，此时按钮复用项目图标。同一项目有多个演示时才会显示切换按钮。
 
