@@ -20,9 +20,13 @@ commands! {
     "date"=>"date [-u|+%s]   Read the Goldfish RTC in UTC.",
     "hostname"=>"hostname   Print the local host name.",
     "dmesg"=>"dmesg   Boot configuration and hardware report.",
+    "nproc"=>"nproc   Number of online application processors.",
     "lscpu"=>"lscpu   CPU and MMU details.",
     "lsdev"=>"lsdev   Discovered devices.",
     "free"=>"free [-h|-k|-m]   Heap and page-frame usage.",
+    "ldd"=>"ldd FILE   List resolved ELF shared libraries.",
+    "swapon"=>"swapon [--show|/dev/vdb]   Show paging statistics or enable the private device.",
+    "swapoff"=>"swapoff /dev/vdb   Stop paging if no pages remain on disk.",
     "vmstat"=>"vmstat   Memory totals and scheduler counters.",
     "ps"=>"ps [aux|-ef|-e]   PID, parent, owner, state, nice, pages, CPU time and preemptions.",
     "top"=>"top   One live process and memory snapshot.",
@@ -57,7 +61,7 @@ commands! {
     "false"=>"false   Exit with nonzero status.",
     "test"=>"test -f|-d|-e|-x|-n|-z VALUE, or test A =|!=|-eq|-ne|-lt|-gt|-le|-ge B",
     "["=>"[ EXPRESSION ]   Same predicates as test.",
-    "source"=>"source FILE   Read and execute a text script line by line.",
+    "source"=>"source FILE   Evaluate a multiline script in the current shell.",
     "sh"=>"sh FILE | sh -c 'COMMAND'   Evaluate in the current shell.",
     "."=>". FILE   Execute a text script.",
     "edit"=>"edit FILE   Line editor. p, a, i N, d N, c N, w, q and q!.",
@@ -71,8 +75,8 @@ commands! {
     "halt"=>"halt   Sync and stop the virtual machine.",
     "shutdown"=>"shutdown [-r|-h] [now]   Sync and stop or restart.",
 }
-const PROC:&str="Processes: ps top jobs pgrep pkill kill wait fg bg nice renice time timeout run exec\nUser ELF:  hello ucat sleep burn busy vmtest filetest forktest execdemo fault\nTry: busy &   then ps, kill $!, wait $!\n";
-const SHELL:&str="Shell: help man commands which type clear reset history alias unalias\n       export unset env printenv test [ true false source . sh edit ed less more\nSystem: version uname uptime date hostname dmesg lscpu lsdev free vmstat\n        who whoami id groups su logout exit sync reboot halt shutdown poweroff\nSyntax: 'literal' \"$USER\"  *.txt  < > >> | ; && ||  PROGRAM &\n";
+const PROC:&str="Processes: ps top jobs pgrep pkill kill wait fg bg nice renice time timeout run exec\nUser ELF:  hello ucat sleep burn busy vmtest filetest forktest execdemo fault\n           smptest cowtest swaptest postest dynhello\nTry: busy &   then ps, kill $!, wait $!\n";
+const SHELL:&str="Shell: help man commands which type clear reset history alias unalias\n       export unset env printenv test [ true false source . sh edit ed less more\nSystem: version uname uptime date hostname dmesg lscpu nproc lsdev free vmstat swapon swapoff ldd\n        who whoami id groups su logout exit sync reboot halt shutdown poweroff\nSyntax: 'literal' \"$USER\"  *.txt  < > >> | ; && ||  PROGRAM &\nScript: if/elif/else, for/while/until, break, continue, $(...), $((...))\n";
 fn help(topic: &str) -> Result {
     Ok(match topic {
         "" => format!(
@@ -131,8 +135,9 @@ fn predicate(value: bool) -> Result {
         Err(String::new())
     }
 }
-fn valid_key(name: &str) -> bool {
+pub(super) fn valid_key(name: &str) -> bool {
     !name.is_empty()
+        && name.len() <= 256
         && !name.as_bytes()[0].is_ascii_digit()
         && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
@@ -165,7 +170,8 @@ impl Shell {
             ["date", "+%s"] => return Ok(format!("{}\n", arch::epoch())),
             ["dmesg"] => return Ok(system::boot_log() + &system::devices_text()),
             ["lsdev"] => return Ok(system::devices_text()),
-            ["lscpu"] => return Ok(system::CPU.into()),
+            ["nproc"] => return Ok(format!("{}\n", crate::smp::count())),
+            ["lscpu"] => return Ok(crate::smp::info()),
             ["free"] | ["free", "-h" | "-k"] => return Ok(system::mem()),
             ["free", "-m"] => {
                 let (used, total) = crate::memory::usage();
@@ -174,6 +180,11 @@ impl Shell {
                     "total: 128 MiB, available: {} MiB\n",
                     (free + (total - used) * 4096) >> 20
                 ));
+            }
+            ["ldd", path] => return Ok(crate::dynamic::ldd(&fs::read(path)?)?),
+            ["swapon"] | ["swapon", "--show"] => return Ok(crate::swap::status()),
+            [op @ ("swapon" | "swapoff"), "/dev/vdb"] => {
+                return crate::swap::enable(*op == "swapon")
             }
             ["vmstat"] => return Ok(system::mem() + &system::stats()),
             ["ps" | "jobs"] | ["ps", "aux" | "-ef" | "-e" | "-a"] => {
@@ -280,7 +291,7 @@ impl Shell {
                 };
                 for item in bindings {
                     let (k, v) = item.split_once('=').ok_or("expected NAME=VALUE")?;
-                    if !valid_key(k) || v.len() > 4096 || map.len() >= 128 {
+                    if !valid_key(k) || v.len() > 4096 || map.len() >= 128 && !map.contains_key(k) {
                         return Err("invalid name or variable limit".into());
                     }
                     map.insert(k.into(), v.into());
@@ -326,13 +337,7 @@ impl Shell {
                 }
                 let text =
                     String::from_utf8(fs::read(path)?).map_err(|_| "invalid UTF-8 script")?;
-                for line in text.lines() {
-                    self.jobs.step();
-                    out.push_str(&self.eval(line)?);
-                    if out.len() > 1024 * 1024 {
-                        return Err("script output limit".into());
-                    }
-                }
+                return self.eval(&text);
             }
             ["edit" | "ed", path] => return self.edit(path),
             ["less" | "more", paths @ ..] if paths.len() <= 1 => {

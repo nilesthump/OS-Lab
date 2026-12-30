@@ -1,9 +1,10 @@
-//! Single-hart preemptive user tasks. The supervisor services synchronous
+//! Parallel user slices with serialized trap handling. The supervisor services synchronous
 //! syscalls with interrupts masked and never holds a spin lock across SRET.
 use crate::{arch, fs, identity, memory::Space, net};
 use alloc::rc::Rc;
+mod posix;
 use alloc::{
-    collections::{BTreeMap, VecDeque},
+    collections::{BTreeMap, BTreeSet, VecDeque},
     format,
     string::{String, ToString},
     sync::Arc,
@@ -11,14 +12,15 @@ use alloc::{
 };
 use core::sync::atomic::{AtomicUsize, Ordering};
 use core::{
-    cell::{Ref, RefCell},
+    cell::{RefCell, RefMut},
     fmt::Write,
 };
 use spin::Mutex;
 
 type Result<T> = core::result::Result<T, String>;
 pub const APPS: &[&str] = &[
-    "hello", "forktest", "vmtest", "filetest", "ucat", "execdemo", "sleep", "busy", "burn", "fault",
+    "smptest", "postest", "swaptest", "cowtest", "dynhello", "hello", "forktest", "vmtest",
+    "filetest", "ucat", "execdemo", "sleep", "busy", "burn", "fault",
 ];
 pub static ELF: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/user.elf"));
 pub static SWITCHES: AtomicUsize = AtomicUsize::new(0);
@@ -29,7 +31,7 @@ const OUTPUT: usize = 256 * 1024;
 const TIMER: usize = (1usize << 63) | 5;
 #[derive(Clone)]
 #[repr(C)]
-struct Frame {
+pub(crate) struct Frame {
     x: [usize; 32],
     pc: usize,
     supervisor_sp: usize,
@@ -38,16 +40,18 @@ struct Frame {
 }
 const _: () = assert!(core::mem::size_of::<Frame>() == 536);
 #[repr(C)]
-struct Trap {
+pub(crate) struct Trap {
     cause: usize,
     value: usize,
 }
 extern "C" {
-    fn enter(frame: *mut Frame, satp: usize) -> Trap;
+    pub(crate) fn enter(frame: *mut Frame, satp: usize) -> Trap;
 }
 #[derive(Clone)]
 enum Handle {
-    File(Arc<Mutex<File>>),
+    Input,
+    Output,
+    File(Arc<Mutex<fs::OpenFile>>),
     Rx(Arc<PipeEnd>),
     Tx(Arc<PipeEnd>),
 }
@@ -56,17 +60,13 @@ enum Handle {
 struct PipeEnd {
     queue: Arc<Mutex<VecDeque<u8>>>,
 }
-struct File {
-    path: String,
-    offset: usize,
-    flags: usize,
-}
 #[derive(Clone, Copy, Debug)]
 enum State {
     Ready,
     Sleep(u64),
     Wait(usize, usize),
     Futex(usize),
+    Pipe,
     Exit(usize),
 }
 struct Task {
@@ -82,14 +82,18 @@ struct Task {
     nice: i32,
     cycles: u64,
     preempts: usize,
+    hart: usize,
     files: BTreeMap<usize, Handle>,
+    cloexec: BTreeSet<usize>,
     cwd: String,
     input: Arc<Mutex<VecDeque<u8>>>,
 }
 fn image(line: &str, cwd: &str) -> Result<(String, Space, Frame)> {
     let name = line.split_whitespace().next().ok_or("empty program")?;
     let cmd = name.strip_prefix("/bin/").unwrap_or(name);
-    let (vm, pc, sp) = if APPS.contains(&cmd) {
+    let (mut vm, pc, sp) = if cmd == "dynhello" {
+        Space::load(&fs::read("/bin/dynhello")?)?
+    } else if APPS.contains(&cmd) {
         Space::load(ELF)?
     } else {
         let path = full(cwd, name);
@@ -123,8 +127,8 @@ fn full(cwd: &str, path: &str) -> String {
     }
 }
 impl Task {
-    fn space(&self) -> Ref<'_, Space> {
-        self.vm.as_ref().unwrap().borrow()
+    fn space(&self) -> RefMut<'_, Space> {
+        self.vm.as_ref().unwrap().borrow_mut()
     }
     fn finish(&mut self, status: usize) {
         self.state = State::Exit(status);
@@ -133,7 +137,7 @@ impl Task {
         self.vm = None;
     }
     fn descriptor(&mut self, h: Handle) -> usize {
-        let n = (3..).find(|n| !self.files.contains_key(n)).unwrap();
+        let n = (0..).find(|n| !self.files.contains_key(n)).unwrap();
         self.files.insert(n, h);
         n
     }
@@ -143,11 +147,26 @@ impl Task {
         }
         String::from_utf8(self.space().read(p, n)?).map_err(|_| "invalid UTF-8".into())
     }
+    fn pipe_wait(&self) -> bool {
+        let [fd, _, length]: [usize; 3] = self.frame.x[10..13].try_into().unwrap();
+        if !(1..=65536).contains(&length) {
+            return false;
+        }
+        match (self.frame.x[17], self.files.get(&fd)) {
+            (63, Some(Handle::Rx(p))) => {
+                Arc::strong_count(&p.queue) > 1 && p.queue.lock().is_empty()
+            }
+            (64, Some(Handle::Tx(p))) => {
+                Arc::strong_count(&p.queue) > 1 && p.queue.lock().len() + length > 65536
+            }
+            _ => false,
+        }
+    }
     fn read(&self, fd: usize, ptr: usize, n: usize) -> Result<usize> {
         if n > 65536 || !self.space().writable(ptr, n) {
             return Err("bad buffer".into());
         }
-        let data: Vec<u8> = if fd == 0 {
+        let data: Vec<u8> = if matches!(self.files.get(&fd), Some(Handle::Input)) {
             let mut q = self.input.lock();
             let len = n.min(q.len());
             q.drain(..len).collect()
@@ -155,20 +174,10 @@ impl Task {
             match self.files.get(&fd) {
                 Some(Handle::Rx(pipe)) => {
                     let mut q = pipe.queue.lock();
-                    if q.is_empty() && Arc::strong_count(&pipe.queue) > 1 && n > 0 {
-                        return Err("would block".into());
-                    }
                     let len = n.min(q.len());
                     q.drain(..len).collect()
                 }
-                Some(Handle::File(f)) => {
-                    let mut f = f.lock();
-                    let buf = fs::read(&f.path)?;
-                    let start = f.offset.min(buf.len());
-                    let end = (start + n).min(buf.len());
-                    f.offset = end;
-                    buf[start..end].to_vec()
-                }
+                Some(Handle::File(f)) => f.lock().read(n)?,
                 _ => return Err("invalid read descriptor".into()),
             }
         };
@@ -183,7 +192,7 @@ impl Task {
         output: Option<&mut Vec<u8>>,
     ) -> Result<usize> {
         let data = self.space().read(ptr, n)?;
-        if fd == 1 || fd == 2 {
+        if matches!(self.files.get(&fd), Some(Handle::Output)) {
             if let Some(out) = output {
                 if out.len() + data.len() > OUTPUT {
                     return Err("output limit".into());
@@ -199,28 +208,9 @@ impl Task {
                         return Err("broken pipe".into());
                     }
                     let mut q = pipe.queue.lock();
-                    if q.len() + n > 65536 {
-                        return Err("pipe full".into());
-                    }
                     q.extend(data);
                 }
-                Some(Handle::File(file)) => {
-                    let mut f = file.lock();
-                    match f.flags {
-                        1 => {
-                            let mut contents = fs::read(&f.path)?;
-                            if f.offset + n > 8 * 1024 * 1024 {
-                                return Err("file too large".into());
-                            }
-                            contents.resize(contents.len().max(f.offset + n), 0);
-                            contents[f.offset..f.offset + n].copy_from_slice(&data);
-                            fs::write(&f.path, &contents, false)?;
-                        }
-                        2 => fs::write(&f.path, &data, true)?,
-                        _ => return Err("read-only descriptor".into()),
-                    }
-                    f.offset += n;
-                }
+                Some(Handle::File(file)) => return file.lock().write(&data),
                 _ => return Err("invalid write descriptor".into()),
             }
         }
@@ -266,9 +256,11 @@ impl Scheduler {
             nice: 0,
             cycles: 0,
             preempts: 0,
+            hart: crate::smp::primary(),
             input: Arc::new(Mutex::new(input.as_bytes().iter().copied().collect())),
             cwd,
-            files: BTreeMap::new(),
+            files: BTreeMap::from([(0, Handle::Input), (1, Handle::Output), (2, Handle::Output)]),
+            cloexec: BTreeSet::new(),
         });
         Ok(pid)
     }
@@ -313,9 +305,11 @@ impl Scheduler {
             nice: t.nice,
             cycles: 0,
             preempts: 0,
+            hart: crate::smp::primary(),
             state: State::Ready,
             stopped: false,
             files: t.files.clone(),
+            cloexec: t.cloexec.clone(),
             input: t.input.clone(),
             cwd: t.cwd.clone(),
         });
@@ -324,24 +318,10 @@ impl Scheduler {
     fn syscall(&mut self, t: &mut Task) -> Result<usize> {
         let [a, b, c, d, e, f]: [usize; 6] = t.frame.x[10..16].try_into().unwrap();
         match t.frame.x[17] {
-            56 => {
-                if t.files.len() >= 64 || c > 2 {
-                    return Err("invalid open".into());
-                }
-                let path = full(&t.cwd, &t.text(a, b)?);
-                if c == 0 {
-                    fs::read(&path)?;
-                } else {
-                    fs::write(&path, &[], c == 2)?;
-                }
-                let offset = if c == 2 { fs::stat_len(&path)? } else { 0 };
-                Ok(t.descriptor(Handle::File(Arc::new(Mutex::new(File {
-                    path,
-                    flags: c,
-                    offset,
-                })))))
+            op
+            @ (17 | 23..=25 | 34..=38 | 46 | 48..=50 | 56 | 57 | 61 | 62 | 67 | 68 | 78..=83) => {
+                t.filecall(op, [a, b, c, d, e, f])
             }
-            57 => t.files.remove(&a).map(|_| 0).ok_or("bad fd".into()),
             59 => {
                 if !t.space().writable(a, 16) || t.files.len() > 62 {
                     return Err("invalid pipe".into());
@@ -353,13 +333,6 @@ impl Scheduler {
                 t.space().write(a + 8, &wr.to_le_bytes())?;
                 Ok(0)
             }
-            62 => match t.files.get(&a) {
-                Some(Handle::File(file)) if b <= 8 * 1024 * 1024 => {
-                    file.lock().offset = b;
-                    Ok(b)
-                }
-                _ => Err("invalid seek".into()),
-            },
             63 => t.read(a, b, c),
             64 => t.write(
                 a,
@@ -418,8 +391,21 @@ impl Scheduler {
             }
             169 => Ok(arch::millis() as usize),
             172 => Ok(t.pid),
+            402 => Ok(t.hart),
+            403 if crate::swap::active() => Ok(0),
             173 => Ok(t.parent),
-            174 => Ok(t.owner as usize),
+            174..=177 => Ok(t.owner as usize),
+            178 => Ok(t.pid),
+            113 if a <= 1 => {
+                let ms = arch::millis();
+                let secs = if a == 0 { arch::epoch() } else { ms / 1000 };
+                let nanos = if a == 0 { 0 } else { (ms % 1000) * 1_000_000 };
+                let mut time = [0; 16];
+                time[..8].copy_from_slice(&secs.to_le_bytes());
+                time[8..].copy_from_slice(&nanos.to_le_bytes());
+                t.space().write(b, &time)?;
+                Ok(0)
+            }
             214 => Ok(t.vm.as_ref().unwrap().borrow_mut().brk(a)?),
             215 => {
                 t.vm.as_ref().unwrap().borrow_mut().unmap(a, b)?;
@@ -429,6 +415,9 @@ impl Scheduler {
             401 => self.child(t, Some((a, b, c))),
             221 => {
                 let (name, vm, frame) = image(&t.text(a, b)?, &t.cwd)?;
+                for fd in core::mem::take(&mut t.cloexec) {
+                    t.files.remove(&fd);
+                }
                 t.name = name;
                 t.vm = Some(Rc::new(RefCell::new(vm)));
                 t.frame = frame;
@@ -467,6 +456,7 @@ impl Scheduler {
     }
     fn wake(&mut self, t: &mut Task) {
         match t.state {
+            State::Pipe if !t.pipe_wait() => t.state = State::Ready,
             State::Sleep(until) if arch::millis() >= until => t.state = State::Ready,
             State::Wait(pid, out) => {
                 let child = self.tasks.iter().position(|p| {
@@ -489,36 +479,82 @@ impl Scheduler {
         }
     }
     pub fn step(&mut self) {
+        use crate::smp;
         net::poll();
-        for _ in 0..self.tasks.len() {
-            let Some(mut t) = self.tasks.pop_front() else {
-                break;
+        let mut batch = [(0usize, 0usize); smp::MAX];
+        let mut n = 0;
+        let mut cpus =
+            core::iter::once(smp::primary()).chain(smp::online().filter(|&i| i != smp::primary()));
+        // wake() may reap another entry. Bound this round by the original
+        // PID list so a reaped child cannot schedule its parent twice.
+        let mut pending = [0usize; LIMIT];
+        let total = self.tasks.len();
+        for (slot, t) in pending.iter_mut().zip(&self.tasks) {
+            *slot = t.pid;
+        }
+        for &pid in &pending[..total] {
+            let Some(i) = self.tasks.iter().position(|t| t.pid == pid) else {
+                continue;
             };
+            let mut t = self.tasks.remove(i).unwrap();
             self.wake(&mut t);
-            if t.stopped || !matches!(t.state, State::Ready) {
+            if !t.stopped && matches!(t.state, State::Ready) {
+                batch[n] = (t.pid, cpus.next().unwrap());
+                n += 1;
+            }
+            self.tasks.push_back(t);
+            if n == smp::count() {
+                break;
+            }
+        }
+        if n == 0 {
+            arch::park();
+            return;
+        }
+        // Post all remote contexts before entering U-mode locally.
+        for &(pid, id) in batch[..n].iter().rev() {
+            let t = self.tasks.iter().find(|t| t.pid == pid).unwrap();
+            smp::dispatch(
+                id,
+                t.frame.clone(),
+                t.space().satp(),
+                (5 - t.nice / 5) as u64,
+            );
+        }
+        let mut done: [Option<smp::Completion>; smp::MAX] = [const { None }; smp::MAX];
+        for &(_, id) in &batch[..n] {
+            done[id] = Some(smp::collect(id))
+        }
+        SWITCHES.fetch_add(n, Ordering::Relaxed);
+        for &(pid, id) in &batch[..n] {
+            let Some(index) = self.tasks.iter().position(|t| t.pid == pid) else {
+                continue;
+            };
+            let mut t = self.tasks.remove(index).unwrap();
+            if matches!(t.state, State::Exit(_)) {
                 self.tasks.push_back(t);
                 continue;
             }
             let previous = identity::change(t.owner);
-            let satp = t.space().satp();
-            arch::timer((5 - t.nice / 5) as u64);
-            let start = arch::time();
-            SWITCHES.fetch_add(1, Ordering::Relaxed);
-            let event = unsafe { enter(&mut t.frame, satp) };
-            t.cycles += arch::time() - start;
+            let result = done[id].take().unwrap();
+            t.frame = result.frame;
+            t.cycles += result.ticks;
+            t.hart = id;
+            let event = result.trap;
             match event.cause {
                 TIMER => {
                     TICKS.fetch_add(1, Ordering::Relaxed);
                     t.preempts += 1;
                 }
+                // Keep sepc on ECALL. Retry after space/data becomes available,
+                // including EOF and broken-pipe wakeups on last close.
+                8 if t.pipe_wait() => t.state = State::Pipe,
                 8 => {
                     t.frame.pc += 4;
                     let value = self.syscall(&mut t);
                     t.frame.x[10] = value.unwrap_or(usize::MAX);
                 }
-                13 | 15 if t.vm.as_ref().unwrap().borrow_mut().fault(event.value) => {
-                    FAULTS.fetch_add(1, Ordering::Relaxed);
-                }
+                13 | 15 if t.space().fault(event.value, event.cause == 15) => {}
                 cause => {
                     println!(
                         "trap: pid={} cause={} pc={:#x} addr={:#x}",
@@ -536,9 +572,7 @@ impl Scheduler {
                 self.reparent(t.pid);
             }
             self.tasks.push_back(t);
-            return;
         }
-        arch::park();
     }
     fn reparent(&mut self, pid: usize) {
         for child in &mut self.tasks {
@@ -600,6 +634,7 @@ impl Scheduler {
                 match t.state {
                     State::Ready => "ready".into(),
                     State::Wait(..) => "wait".into(),
+                    State::Pipe => "pipe".into(),
                     State::Futex(_) => "futex".into(),
                     State::Sleep(_) => "sleep".into(),
                     State::Exit(x) => format!("exit:{x}"),
@@ -614,7 +649,7 @@ impl Scheduler {
                 state,
                 t.nice,
                 t.vm.as_ref().map_or(0, |s| s.borrow().pages()),
-                t.cycles / 10,
+                arch::micros(t.cycles),
                 t.preempts,
                 t.name
             );

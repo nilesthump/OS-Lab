@@ -11,7 +11,7 @@
 | [交通仿真 · 十字路口](https://nilesthump.github.io/OS-Lab/TrafficSim/Crossroads/) | 车流编辑、俯视与四向观察、单步和全部通过 | 1380 × 880 |
 | [文件资源管理器 · 常用操作](https://nilesthump.github.io/OS-Lab/FileExplorer/) | 单分区容量、文本预览与编辑、文件归档和回收站恢复 | 1380 × 880 |
 | [文件资源管理器 · 多窗口协作](https://nilesthump.github.io/OS-Lab/FileExplorer/MultiWindow/) | 跨窗口拖动单个或多选项目、复制粘贴、回收站与分区用量同步 | 2400 × 880 |
-| [RustOS](https://nilesthump.github.io/OS-Lab/RustOS/) | QEMU 启动、用户态调度、内存隔离、文件与网络命令 | 1380 × 880 |
+| [RustOS](https://nilesthump.github.io/OS-Lab/RustOS/) | QEMU 多核、写时复制与换页、文件描述符、动态链接、IPv6 | 1380 × 880 |
 
 RustOS 演示来自 QEMU 的串口输入和输出，其余视频录制自 Linux 上运行的 Rust + Tauri 桌面窗口。MP4 使用 H.264，无音轨。播放器倍速会改变视频播放速度，画面中的倍速操作只改变程序内部的仿真时钟。
 

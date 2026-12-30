@@ -1,6 +1,7 @@
 //! Standalone, freestanding user ELF. There are no kernel symbols at link time.
 #![no_std]
 #![no_main]
+mod experiments;
 use core::{
     arch::asm,
     fmt::{self, Write},
@@ -178,9 +179,14 @@ pub unsafe extern "C" fn _start(cmd: *const u8, len: usize) -> ! {
         }
         "forktest" => {
             fork_pipe();
+            experiments::pipe_blocking();
             thread_test();
         }
         "vmtest" => vmtest(),
+        "cowtest" => experiments::cow(),
+        "postest" => experiments::posix(),
+        "swaptest" => experiments::swap(),
+        "smptest" => experiments::smp(),
         "filetest" => filetest(if args.is_empty() {
             "/tmp/rustos-fd-test"
         } else {

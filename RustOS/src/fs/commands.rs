@@ -370,16 +370,11 @@ impl Tree {
         Ok(())
     }
 
-    fn mkdir(&mut self, path: &str, parents: bool) -> Result<()> {
+    fn mkdir(&mut self, path: &str, parents: bool, mode: u16) -> Result<()> {
         check_path(path)?;
         if !parents {
             let (base, name) = self.split(path)?;
-            self.create(
-                base,
-                name,
-                Kind::Dir(base, Entries::new()),
-                0o777 & !self.mask,
-            )?;
+            self.create(base, name, Kind::Dir(base, Entries::new()), mode)?;
             return Ok(());
         }
         let mut current = if path.starts_with('/') {
@@ -387,12 +382,19 @@ impl Tree {
         } else {
             ".".to_string()
         };
-        for name in path.split('/').filter(|s| !s.is_empty()) {
+        let mut names = path.split('/').filter(|s| !s.is_empty()).peekable();
+        while let Some(name) = names.next() {
             current = join(&current, name);
             if let Ok(id) = self.lookup(&current, true) {
                 self.node(id)?.dir()?;
             } else {
-                self.mkdir(&current, false)?;
+                // Parents must remain writable and searchable by their creator.
+                let bits = if names.peek().is_none() {
+                    mode
+                } else {
+                    (0o777 & !self.mask) | 0o300
+                };
+                self.mkdir(&current, false, bits)?;
             }
         }
         Ok(())
@@ -404,7 +406,10 @@ impl Tree {
             require(paths)?;
         }
         for &path in paths {
-            let (base, name) = self.split(path)?;
+            let (base, name) = match self.split(path) {
+                Err(e) if opts.contains('f') && e.ends_with(MISSING) => continue,
+                result => result?,
+            };
             let Some(&id) = self.node(base)?.dir()?.get(name) else {
                 if opts.contains('f') {
                     continue;
@@ -449,9 +454,9 @@ impl Tree {
             flags(
                 args,
                 match cmd {
-                    "cp" => "rRf",
+                    "cp" => "rRfn",
                     "ln" => "sf",
-                    _ => "f",
+                    _ => "fn",
                 },
             )?
         };
@@ -480,6 +485,12 @@ impl Tree {
                 continue;
             }
             let id = self.lookup(path, false)?;
+            let no_replace = opts
+                .rfind(['f', 'n'])
+                .is_some_and(|idx| opts.as_bytes()[idx] == b'n');
+            if no_replace && old.is_some() && (cmd == "mv" || self.node(id)?.dir().is_err()) {
+                continue;
+            }
             if Some(id) == old {
                 return Err("source and destination are the same file".into());
             }
@@ -489,33 +500,12 @@ impl Tree {
             }
             match cmd {
                 "ln" => {
-                    if !matches!(self.node(id)?.kind, Kind::File(_)) {
-                        return Err("only regular files can be hard-linked".into());
-                    }
-                    if identity::uid() != 0 && identity::uid() != self.node(id)?.uid {
-                        self.node(id)?.access(6)?;
-                    }
                     if opts.contains('f') && old.is_some() {
                         self.unlink_file(parent, name)?;
                     }
-                    self.attach(parent, name, id)?;
+                    self.hard_link(id, parent, name)?;
                 }
-                "mv" => {
-                    if let Some(existing) = old {
-                        if dir != self.node(existing)?.dir().is_ok() {
-                            return Err("incompatible destination type".into());
-                        }
-                        self.unlink(parent, name)?;
-                    }
-                    let (base, leaf) = self.split(path)?;
-                    if self.detach(base, leaf)? != id {
-                        return Err(INVALID.into());
-                    }
-                    self.attach(parent, name, id)?;
-                    if let Kind::Dir(p, _) = &mut self.edit(id)?.kind {
-                        *p = parent;
-                    }
-                }
+                "mv" => self.rename_entry(path, &dest)?,
                 _ => {
                     if dir && !opts.contains(['R', 'r']) {
                         return Err("omitting directory, use cp -r".into());
@@ -530,7 +520,7 @@ impl Tree {
                         }
                         self.create(parent, name, Kind::File(Arc::new(data)), mode)?;
                     } else {
-                        self.copy(path, &dest, opts.contains('f'))?;
+                        self.copy(path, &dest, opts.contains('f'), no_replace)?;
                     }
                 }
             }
@@ -546,13 +536,16 @@ impl Tree {
         self.unlink(parent, leaf)
     }
 
-    fn copy(&mut self, path: &str, dest: &str, force: bool) -> Result<()> {
+    fn copy(&mut self, path: &str, dest: &str, force: bool, no_replace: bool) -> Result<()> {
         let base = path.trim_end_matches('/');
         for entry in self.walk(path, MAX_DEPTH, true)? {
             let suffix = entry.path.strip_prefix(base).ok_or(INVALID)?;
             let dst = format!("{dest}{suffix}");
             let (parent, name) = self.split(&dst)?;
             let old = self.node(parent)?.dir()?.get(name).copied();
+            if no_replace && old.is_some() && self.node(entry.id)?.dir().is_err() {
+                continue;
+            }
             if old == Some(entry.id) {
                 return Err("cannot copy onto the same file".into());
             }
@@ -666,6 +659,7 @@ impl Tree {
 pub(super) fn run(fs: &mut Fs, args: &[&str], input: &str) -> Result<String> {
     let (&cmd, args) = args.split_first().ok_or(INVALID_ARGS)?;
     let mut out = String::new();
+    let disk_used = fs.used();
     let t = &mut fs.tree;
     match cmd {
         "pwd" if args.is_empty() || args == ["-P"] => writeln!(out, "{}", t.path(t.cwd)?).unwrap(),
@@ -766,7 +760,7 @@ pub(super) fn run(fs: &mut Fs, args: &[&str], input: &str) -> Result<String> {
                 t.lookup(path, true)?;
             }
             let cap = fs.disk.capacity();
-            let used = fs.disk.used;
+            let used = disk_used;
             let human = opts.contains('h');
             let name = if fs.disk.sectors == 0 {
                 "ramfs"
@@ -796,6 +790,14 @@ pub(super) fn run(fs: &mut Fs, args: &[&str], input: &str) -> Result<String> {
                 )
                 .unwrap();
             }
+            if crate::swap::available() {
+                writeln!(
+                    out,
+                    "vdb   16M  disk  {}",
+                    if crate::swap::active() { "[SWAP]" } else { "-" }
+                )
+                .unwrap();
+            }
         }
         "mount" if args.is_empty() => {
             out.push_str(if fs.disk.sectors == 0 {
@@ -816,20 +818,50 @@ pub(super) fn run(fs: &mut Fs, args: &[&str], input: &str) -> Result<String> {
             fs.change(|t| t.write(path, text.as_bytes(), cmd == "append"))?;
         }
         "mkdir" => {
-            let (opt, paths) = flags(args, "p")?;
+            let mut paths = args;
+            let mut parents = false;
+            let mut mode = 0o777 & !t.mask;
+            while let Some((&flag, rest)) = paths.split_first() {
+                match flag {
+                    "-p" => parents = true,
+                    "-m" | "-pm" => {
+                        parents |= flag == "-pm";
+                        let (value, tail) = rest.split_first().ok_or(INVALID_MODE)?;
+                        mode = octal(value)?;
+                        paths = tail;
+                        continue;
+                    }
+                    "--" => {
+                        paths = rest;
+                        break;
+                    }
+                    arg if arg.starts_with("-m") => mode = octal(&arg[2..])?,
+                    arg if arg.starts_with('-') && arg != "-" => return Err(INVALID_ARGS.into()),
+                    _ => break,
+                }
+                paths = rest;
+            }
             require(paths)?;
             fs.change(|t| {
                 for path in paths {
-                    t.mkdir(path, opt.contains('p'))?;
+                    t.mkdir(path, parents, mode)?;
                 }
                 Ok(())
             })?;
         }
         "touch" => {
-            require(args)?;
+            let (opt, paths) = flags(args, "c")?;
+            require(paths)?;
             fs.change(|t| {
-                for &path in args {
-                    let id = t.file_id(path)?;
+                for &path in paths {
+                    let id = if opt.contains('c') {
+                        match t.lookup(path, true) {
+                            Err(e) if e.ends_with(MISSING) => continue,
+                            result => result?,
+                        }
+                    } else {
+                        t.file_id(path)?
+                    };
                     let node = t.edit(id)?;
                     if identity::uid() != node.uid {
                         node.access(2)?;

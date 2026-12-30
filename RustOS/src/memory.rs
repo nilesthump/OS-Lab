@@ -1,6 +1,7 @@
 //! Sv39. Supervisor identity maps are shared. Each process owns its lower
 //! user page tables and frames, and dropping a Space reclaims them all.
-use alloc::{collections::BTreeMap, vec, vec::Vec};
+use crate::swap;
+use alloc::{collections::BTreeMap, rc::Rc, vec, vec::Vec};
 use core::{
     arch::asm,
     ptr,
@@ -120,15 +121,34 @@ pub fn init() {
         }
     }
     KERNEL.store(root, Ordering::Release);
+    activate();
+}
+pub fn activate() {
+    let root = KERNEL.load(Ordering::Acquire);
     unsafe {
         asm!("csrw satp, {}", "sfence.vma",in(reg)satp(root));
     }
+}
+pub static COW: AtomicUsize = AtomicUsize::new(0);
+pub static COPIES: AtomicUsize = AtomicUsize::new(0);
+pub static SHARED: AtomicUsize = AtomicUsize::new(0);
+// Keep image and stack pages pinned. Charge an address space only for
+// resident anonymous pages, to make pressure reproducible in a small VM.
+const ANON: usize = 0x5000_0000;
+const TOP: usize = HEAP + MAX_PAGES * PAGE;
+const RESIDENT: usize = 256;
+#[derive(Clone)]
+enum Backing {
+    Ram(Rc<Frame>),
+    Swap(Rc<swap::Slot>),
 }
 pub struct Space {
     root: Frame,
     brk: usize,
     tables: Vec<Frame>,
-    pages: BTreeMap<usize, (Frame, usize)>,
+    pages: BTreeMap<usize, (Backing, usize)>,
+    resident: usize,
+    cursor: usize,
 }
 impl Space {
     fn new() -> Res<Self> {
@@ -142,6 +162,8 @@ impl Space {
             brk: HEAP,
             tables: Vec::new(),
             pages: BTreeMap::new(),
+            resident: 0,
+            cursor: ANON,
         })
     }
     pub fn satp(&self) -> usize {
@@ -166,6 +188,113 @@ impl Space {
         }
         Ok((table, (va >> 12) & 511))
     }
+    fn evict(&mut self) -> Res<()> {
+        let live = self
+            .pages
+            .range(self.cursor..TOP)
+            .chain(self.pages.range(ANON..self.cursor));
+        let (&va, (Backing::Ram(f), _)) = live
+            .into_iter()
+            .find(|(_, (v, _))| matches!(v, Backing::Ram(_)))
+            .ok_or("no page to evict")?
+        else {
+            unreachable!()
+        };
+        // All harts have left user mode. Only remove the PTE after the
+        // device acknowledged the entire page.
+        let slot =
+            swap::Slot::save(unsafe { core::slice::from_raw_parts(f.0 as *const u8, PAGE) })?;
+        let (table, idx) = self.leaf(va)?;
+        set(table, idx, 0);
+        self.pages.get_mut(&va).unwrap().0 = Backing::Swap(Rc::new(slot));
+        self.cursor = va + PAGE;
+        self.resident -= 1;
+        Ok(())
+    }
+    fn allocate(&mut self, va: usize) -> Res<Frame> {
+        let anon = (ANON..TOP).contains(&va);
+        if anon && swap::active() && self.resident >= RESIDENT {
+            // If the disk is full, permit a temporary overcommit in RAM.
+            if let Err(e) = self.evict() {
+                if e != "swap full" {
+                    return Err(e);
+                }
+            }
+        }
+        let f = Frame::new().or_else(|e| {
+            if !swap::active() || self.resident == 0 {
+                return Err(e);
+            }
+            self.evict()?;
+            Frame::new()
+        })?;
+        if anon {
+            self.resident += 1;
+        }
+        Ok(f)
+    }
+    fn remove(&mut self, va: usize) -> Res<()> {
+        let (table, idx) = self.leaf(va)?;
+        set(table, idx, 0);
+        if matches!(self.pages.remove(&va), Some((Backing::Ram(_), _))) && (ANON..TOP).contains(&va)
+        {
+            self.resident -= 1
+        }
+        Ok(())
+    }
+    // Common path for faults and supervisor copies. Writable permission in
+    // pages is the logical permission, whereas the PTE may be COW-protected.
+    fn resolve(&mut self, va: usize, mask: usize) -> Res<usize> {
+        if !self.pages.contains_key(&va) && (HEAP..self.brk).contains(&va) && mask & X == 0 {
+            let addr = self.map(va, R | W)?;
+            crate::process::FAULTS.fetch_add(1, Ordering::Relaxed);
+            return Ok(addr);
+        }
+        let (back, perms) = self.pages.get(&va).ok_or("unmapped")?;
+        let perms = *perms;
+        if mask & perms != mask {
+            return Err("permission denied");
+        }
+        let addr = match back {
+            Backing::Swap(slot) => {
+                let slot = slot.clone();
+                let frame = self.allocate(va)?;
+                let data = unsafe { core::slice::from_raw_parts_mut(frame.0 as *mut u8, PAGE) };
+                if let Err(e) = slot.read(data) {
+                    self.resident -= 1;
+                    return Err(e);
+                }
+                let addr = frame.0;
+                self.pages.insert(va, (Backing::Ram(Rc::new(frame)), perms));
+                addr
+            }
+            Backing::Ram(f) => {
+                let pa = f.0;
+                if mask & W == 0 {
+                    return Ok(pa);
+                }
+                let shared = Rc::strong_count(f) > 1;
+                let (table, idx) = self.leaf(va)?;
+                if entry(table, idx) & W != 0 {
+                    return Ok(pa);
+                }
+                COW.fetch_add(1, Ordering::Relaxed);
+                if shared {
+                    let frame = Frame::new()?;
+                    unsafe { ptr::copy_nonoverlapping(pa as *const u8, frame.0 as *mut u8, PAGE) }
+                    COPIES.fetch_add(1, Ordering::Relaxed);
+                    let addr = frame.0;
+                    self.pages.insert(va, (Backing::Ram(Rc::new(frame)), perms));
+                    addr
+                } else {
+                    pa
+                }
+            }
+        };
+        let (table, idx) = self.leaf(va)?;
+        set(table, idx, pte(addr, perms | AD | U));
+        Ok(addr)
+    }
     fn map(&mut self, va: usize, perms: usize) -> Res<usize> {
         if !(USER..END).contains(&va)
             || page(va) != va
@@ -175,19 +304,30 @@ impl Space {
             return Err("invalid mapping or process page limit");
         }
         let (table, idx) = self.leaf(va)?;
-        let frame = Frame::new()?;
+        let frame = self.allocate(va)?;
         let pa = frame.0;
         set(table, idx, pte(pa, perms | AD | U));
-        self.pages.insert(va, (frame, perms));
+        self.pages.insert(va, (Backing::Ram(Rc::new(frame)), perms));
         Ok(pa)
     }
-    pub fn fork(&self) -> Res<Self> {
+    pub fn fork(&mut self) -> Res<Self> {
         let mut child = Self::new()?;
         child.brk = self.brk;
-        for (&va, (frame, bits)) in &self.pages {
-            let dst = child.map(va, *bits)?;
-            unsafe {
-                ptr::copy_nonoverlapping(frame.0 as *const u8, dst as *mut u8, PAGE);
+        // Allocate the child's page tables before write-protecting the parent.
+        for (&va, (back, bits)) in &self.pages {
+            let (table, idx) = child.leaf(va)?;
+            if let Backing::Ram(frame) = back {
+                set(table, idx, pte(frame.0, (*bits & !W) | AD | U));
+            }
+            child.pages.insert(va, (back.clone(), *bits));
+        }
+        child.resident = self.resident;
+        child.cursor = self.cursor;
+        for (&va, (back, bits)) in &child.pages {
+            if let Backing::Ram(frame) = back {
+                let (table, idx) = self.leaf(va)?;
+                set(table, idx, pte(frame.0, (*bits & !W) | AD | U));
+                SHARED.fetch_add(1, Ordering::Relaxed);
             }
         }
         Ok(child)
@@ -211,16 +351,14 @@ impl Space {
         let start = new.next_multiple_of(PAGE);
         for va in (start..self.brk).step_by(PAGE) {
             if self.pages.contains_key(&va) {
-                let (table, idx) = self.leaf(va)?;
-                set(table, idx, 0);
-                self.pages.remove(&va);
+                self.remove(va)?;
             }
         }
         self.brk = new;
         Ok(new)
     }
-    pub fn fault(&mut self, addr: usize) -> bool {
-        (HEAP..self.brk).contains(&addr) && self.map(page(addr), R | W).is_ok()
+    pub fn fault(&mut self, addr: usize, store: bool) -> bool {
+        self.resolve(page(addr), if store { W } else { R }).is_ok()
     }
     pub fn mmap(&mut self, len: usize) -> Res<usize> {
         let count = len.div_ceil(PAGE);
@@ -254,14 +392,12 @@ impl Space {
         }
         for i in 0..n {
             let a = va + i * PAGE;
-            let (table, idx) = self.leaf(a)?;
-            set(table, idx, 0);
-            self.pages.remove(&a);
+            self.remove(a)?;
         }
         Ok(())
     }
     fn segments(
-        &self,
+        &mut self,
         addr: usize,
         len: usize,
         mask: usize,
@@ -276,18 +412,15 @@ impl Space {
         let mut i = 0;
         while i < len {
             let address = addr + i;
-            let (frame, bits) = self.pages.get(&page(address)).ok_or("unmapped")?;
-            if mask & bits != mask {
-                return Err("permission denied");
-            }
+            let pa = self.resolve(page(address), mask)?;
             let off = address % PAGE;
             let n = (PAGE - off).min(len - i);
-            f(frame.0 + off, i, n);
+            f(pa + off, i, n);
             i += n;
         }
         Ok(())
     }
-    pub fn read(&self, addr: usize, len: usize) -> Res<Vec<u8>> {
+    pub fn read(&mut self, addr: usize, len: usize) -> Res<Vec<u8>> {
         if len > 65536 {
             return Err("buffer too large");
         }
@@ -297,13 +430,13 @@ impl Space {
         })?;
         Ok(out)
     }
-    pub fn writable(&self, addr: usize, len: usize) -> bool {
+    pub fn writable(&mut self, addr: usize, len: usize) -> bool {
         self.segments(addr, len, W, |_, _, _| {}).is_ok()
     }
-    pub fn write(&self, addr: usize, buf: &[u8]) -> Res<()> {
+    pub fn write(&mut self, addr: usize, buf: &[u8]) -> Res<()> {
         self.copy(addr, buf, W)
     }
-    fn copy(&self, addr: usize, buf: &[u8], perms: usize) -> Res<()> {
+    fn copy(&mut self, addr: usize, buf: &[u8], perms: usize) -> Res<()> {
         self.segments(addr, buf.len(), perms, |pa, i, n| unsafe {
             ptr::copy_nonoverlapping(buf.as_ptr().add(i), pa as *mut u8, n)
         })
@@ -312,6 +445,33 @@ impl Space {
     // segments, writable executable mappings and entries outside executable code.
     pub fn load(elf: &[u8]) -> Res<(Self, usize, usize)> {
         const BAD: &str = "invalid or unsupported ELF";
+        if elf.get(16..18) == Some(&[3, 0]) {
+            let (entry, segments) = crate::dynamic::prepare(elf)?;
+            let mut space = Self::new()?;
+            for seg in segments {
+                if seg.va < USER
+                    || seg
+                        .va
+                        .checked_add(seg.data.len())
+                        .is_none_or(|end| end > ANON)
+                    || seg.flags & 3 == 3
+                {
+                    return Err(BAD);
+                }
+                let perms = R | if seg.flags & 1 != 0 {
+                    X
+                } else if seg.flags & 2 != 0 {
+                    W
+                } else {
+                    0
+                };
+                for a in (page(seg.va)..seg.va + seg.data.len()).step_by(PAGE) {
+                    space.map(a, perms)?;
+                }
+                space.copy(seg.va, &seg.data, 0)?;
+            }
+            return space.complete(entry);
+        }
         if elf.len() < 64
             || !elf.starts_with(b"\x7fELF\x02\x01\x01")
             || elf[16..20] != [2, 0, 243, 0]
@@ -367,12 +527,15 @@ impl Space {
             }
             space.copy(va, &elf[off..off + filesz], 0)?;
         }
-        if pc & 1 != 0 || space.pages.get(&page(pc)).is_none_or(|(_, b)| b & X == 0) {
-            return Err(BAD);
+        space.complete(pc)
+    }
+    fn complete(mut self, pc: usize) -> Res<(Self, usize, usize)> {
+        if !self.executable(pc) {
+            return Err("invalid or unsupported ELF");
         }
         for i in 1..=16 {
-            space.map(END - i * PAGE, R | W)?;
+            self.map(END - i * PAGE, R | W)?;
         }
-        Ok((space, pc, END - 16))
+        Ok((self, pc, END - 16))
     }
 }

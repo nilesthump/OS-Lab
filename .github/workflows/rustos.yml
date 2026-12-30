@@ -30,7 +30,7 @@ jobs:
       - name: Format and lint
         run: |
           cargo fmt --all -- --check
-          rustfmt --edition 2021 --check user/main.rs
+          rustfmt --edition 2021 --check user/main.rs user/dynamic_*.rs
           cargo clippy --release --locked -- -D warnings
       - name: Build kernel and user ELF
         run: cargo build --release --locked
@@ -43,6 +43,11 @@ jobs:
       - name: Boot isolated QEMU instances and test serial console
         run: |
           python3 tests/kernel.py
+          python3 tests/advanced.py
+          python3 tests/dynamic.py --host
+          python3 tests/posixfs.py
+          python3 tests/devices.py
+          python3 tests/script.py
           python3 tests/shell.py
           python3 tests/storage.py
           python3 tests/network.py

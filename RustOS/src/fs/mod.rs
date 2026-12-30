@@ -3,6 +3,9 @@
 //! only after the block layer has accepted the entire transaction.
 mod commands;
 mod disk;
+mod handles;
+use core::sync::atomic::{AtomicUsize, Ordering};
+pub use handles::*;
 
 use crate::{arch, identity};
 use alloc::{
@@ -130,6 +133,11 @@ impl Node {
             Kind::Dir(..) => Err("is a directory".into()),
         }
     }
+}
+
+enum Resolution {
+    Found(Id),
+    Absent(Id, String),
 }
 
 #[derive(Clone)]
@@ -273,6 +281,12 @@ impl Tree {
     }
 
     fn device_files(&mut self) {
+        // Old images predate the shared library directory. A missing /lib
+        // is a virtual mount, so even the first boot never migrates a disk.
+        if !self.nodes[&ROOT].dir().unwrap().contains_key("lib") {
+            self.virtual_file(ROOT, "lib", Kind::Dir(ROOT, Entries::new()), 0o555)
+                .unwrap();
+        }
         for (name, kind) in [
             ("null", Kind::Null),
             ("zero", Kind::Zero),
@@ -285,6 +299,15 @@ impl Tree {
     // Each component is checked before walking through it, including "..".
     // Relative symlinks are interpreted at their containing directory.
     fn lookup(&self, path: &str, follow: bool) -> Result<Id> {
+        match self.resolve(path, follow)? {
+            Resolution::Found(id) => Ok(id),
+            Resolution::Absent(_, _) => Err(format!("{path}: {MISSING}")),
+        }
+    }
+
+    // Retain the resolved parent of a missing final component. In particular,
+    // O_CREAT through a dangling link must create the link's target.
+    fn resolve(&self, path: &str, follow: bool) -> Result<Resolution> {
         check_path(path)?;
         let mut queue: VecDeque<String> = path
             .split('/')
@@ -310,9 +333,12 @@ impl Tree {
                 }
                 _ => {}
             }
-            let child = *entries
-                .get(&name)
-                .ok_or_else(|| format!("{path}: {MISSING}"))?;
+            let Some(&child) = entries.get(&name) else {
+                if queue.is_empty() && !want_dir && valid_name(&name) {
+                    return Ok(Resolution::Absent(here, name));
+                }
+                return Err(format!("{path}: {MISSING}"));
+            };
             if follow || !queue.is_empty() || want_dir {
                 if let Kind::Symlink(target) = &self.node(child)?.kind {
                     links += 1;
@@ -334,7 +360,7 @@ impl Tree {
         if want_dir {
             self.node(here)?.dir()?;
         }
-        Ok(here)
+        Ok(Resolution::Found(here))
     }
 
     fn split<'a>(&self, path: &'a str) -> Result<(Id, &'a str)> {
@@ -424,7 +450,9 @@ impl Tree {
     }
 
     fn create(&mut self, parent: Id, name: &str, kind: Kind, mode: u16) -> Result<Id> {
-        if self.nodes.len() >= MAX_NODES || self.next >= VIRTUAL {
+        if self.next >= VIRTUAL
+            || (self.nodes.len() >= MAX_NODES && self.nodes.range(..VIRTUAL).count() >= MAX_NODES)
+        {
             return Err(FULL.into());
         }
         let id = self.next;
@@ -436,22 +464,15 @@ impl Tree {
     }
 
     fn file_id(&mut self, path: &str) -> Result<Id> {
-        if let Ok(id) = self.lookup(path, true) {
-            return Ok(id);
+        match self.resolve(path, true)? {
+            Resolution::Found(id) => Ok(id),
+            Resolution::Absent(parent, name) => self.create(
+                parent,
+                &name,
+                Kind::File(Arc::new(Vec::new())),
+                0o666 & !self.mask,
+            ),
         }
-        if path.ends_with('/') {
-            return Err(NOT_DIR.into());
-        }
-        let (parent, name) = self.split(path)?;
-        if self.node(parent)?.dir()?.contains_key(name) {
-            return self.lookup(path, true);
-        }
-        self.create(
-            parent,
-            name,
-            Kind::File(Arc::new(Vec::new())),
-            0o666 & !self.mask,
-        )
     }
 
     fn write(&mut self, path: &str, data: &[u8], append: bool) -> Result<()> {
@@ -541,6 +562,12 @@ impl Tree {
 struct Fs {
     tree: Tree,
     disk: disk::Disk,
+    mount: usize,
+    // Number of independent open descriptions, not the number of dup'ed fds.
+    opens: BTreeMap<Id, usize>,
+    // Inodes with no name but at least one open description stay in RAM.
+    // They count against capacity and are never serialized.
+    unlinked: BTreeMap<Id, Node>,
 }
 
 impl Fs {
@@ -548,7 +575,34 @@ impl Fs {
         let mut next = self.tree.clone();
         let result = op(&mut next)?;
         next.validate()?;
-        self.disk.commit(&next)?;
+        let removed: Vec<_> = self
+            .opens
+            .keys()
+            .copied()
+            .filter(|id| self.tree.nodes.contains_key(id) && !next.nodes.contains_key(id))
+            .collect();
+        let reserved = self.held()
+            + removed
+                .iter()
+                .map(|id| {
+                    let n = &self.tree.nodes[id];
+                    if n.dir().is_ok() {
+                        0
+                    } else {
+                        n.len()
+                    }
+                })
+                .sum::<usize>();
+        self.disk.commit(&next, reserved)?;
+        for id in removed {
+            let mut node = self.tree.nodes.remove(&id).unwrap();
+            // A recursive removal may have emptied and removed the directory
+            // together. Its original children no longer exist in this mount.
+            if let Kind::Dir(_, children) = &mut node.kind {
+                children.clear();
+            }
+            self.unlinked.insert(id, node);
+        }
         self.tree = next;
         Ok(result)
     }
@@ -563,7 +617,14 @@ fn with<T>(f: impl FnOnce(&mut Fs) -> Result<T>) -> Result<T> {
 pub fn init() -> String {
     let (mut tree, disk, message) = disk::mount();
     tree.device_files();
-    *FS.lock() = Some(Fs { tree, disk });
+    static NEXT_MOUNT: AtomicUsize = AtomicUsize::new(1);
+    *FS.lock() = Some(Fs {
+        tree,
+        disk,
+        mount: NEXT_MOUNT.fetch_add(1, Ordering::Relaxed),
+        opens: BTreeMap::new(),
+        unlinked: BTreeMap::new(),
+    });
     message
 }
 
@@ -571,7 +632,11 @@ pub fn init() -> String {
 pub fn set_virtual(path: &str, read: fn() -> Vec<u8>) {
     let _ = with(|fs| {
         let (parent, name) = fs.tree.split(path)?;
-        let mode = if parent == BIN { 0o555 } else { 0o444 };
+        let mode = if parent == BIN || path.starts_with("/lib/") {
+            0o555
+        } else {
+            0o444
+        };
         fs.tree
             .virtual_file(parent, name, Kind::Virtual(read), mode)
     });
@@ -671,7 +736,7 @@ pub fn member_info(path: &str) -> Result<(bool, u16, u64)> {
 /// destination inode and never allow "..", absolute paths or symlink hops.
 pub fn unpack(root: &str, entries: &[(&str, Option<&[u8]>, u16)]) -> Result<()> {
     with(|fs| {
-        let mut available = fs.disk.capacity() - fs.disk.used;
+        let mut available = fs.disk.capacity() - fs.used();
         fs.change(|tree| {
             let base = tree.unlinked_path(root)?;
             tree.node(base)?.dir()?;

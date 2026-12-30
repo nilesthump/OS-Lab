@@ -5,7 +5,10 @@ use alloc::{boxed::Box, collections::VecDeque, vec, vec::Vec};
 use smoltcp::{
     phy::{self, Device, DeviceCapabilities, Medium},
     time::Instant,
-    wire::{ArpPacket, ArpRepr, EthernetAddress, EthernetFrame, EthernetProtocol, Ipv4Address},
+    wire::{
+        ArpPacket, ArpRepr, EthernetAddress, EthernetFrame, EthernetProtocol, Icmpv6Packet,
+        Icmpv6Repr, IpAddress, IpProtocol, Ipv4Address, Ipv6Address, Ipv6Packet, NdiscRepr,
+    },
 };
 use virtio_drivers::{device::net::VirtIONet, transport::mmio::MmioTransport};
 
@@ -17,13 +20,14 @@ pub(super) struct Port {
     local: VecDeque<Vec<u8>>,
     pub mac: Option<EthernetAddress>,
     pub local_ip: Option<Ipv4Address>,
+    pub local_ip6: Option<Ipv6Address>,
     pub rx: u64,
     pub tx: u64,
     pub rx_bytes: u64,
     pub tx_bytes: u64,
     pub errors: u64,
-    // This is an observation log for 'arp', not a second routing cache.
-    pub neighbors: Vec<(Ipv4Address, EthernetAddress, u64)>,
+    // Record observations for ip neigh. The protocol stack owns its own neighbor cache.
+    pub neighbors: Vec<(IpAddress, EthernetAddress, u64)>,
 }
 
 impl Port {
@@ -45,19 +49,25 @@ impl Port {
         let Ok(frame) = EthernetFrame::new_checked(packet) else {
             return;
         };
-        if frame.ethertype() != EthernetProtocol::Arp {
-            return;
-        }
-        let Ok(arp) = ArpPacket::new_checked(frame.payload()) else {
-            return;
-        };
-        let Ok(ArpRepr::EthernetIpv4 {
-            source_hardware_addr: mac,
-            source_protocol_addr: ip,
-            ..
-        }) = ArpRepr::parse(&arp)
-        else {
-            return;
+        let (ip, mac) = match frame.ethertype() {
+            EthernetProtocol::Arp => {
+                let Ok(ArpRepr::EthernetIpv4 {
+                    source_hardware_addr: mac,
+                    source_protocol_addr: ip,
+                    ..
+                }) = ArpPacket::new_checked(frame.payload()).and_then(|p| ArpRepr::parse(&p))
+                else {
+                    return;
+                };
+                (IpAddress::Ipv4(ip), mac)
+            }
+            EthernetProtocol::Ipv6 => {
+                let Some((source, _, mac)) = discovery(frame.payload()) else {
+                    return;
+                };
+                (IpAddress::Ipv6(source), mac)
+            }
+            _ => return,
         };
         if mac != frame.src_addr() || !mac.is_unicast() || ip.is_unspecified() {
             return;
@@ -70,15 +80,61 @@ impl Port {
     }
 }
 
+// Decode only neighbor solicitations and advertisements with a valid checksum,
+// the required hop limit and an Ethernet link-layer option.
+fn discovery(bytes: &[u8]) -> Option<(Ipv6Address, Ipv6Address, EthernetAddress)> {
+    let ip = Ipv6Packet::new_checked(bytes).ok()?;
+    if ip.hop_limit() != 255 || ip.next_header() != IpProtocol::Icmpv6 {
+        return None;
+    }
+    let msg = Icmpv6Packet::new_checked(ip.payload()).ok()?;
+    let Icmpv6Repr::Ndisc(ndp) = Icmpv6Repr::parse(
+        &ip.src_addr(),
+        &ip.dst_addr(),
+        &msg,
+        &phy::ChecksumCapabilities::default(),
+    )
+    .ok()?
+    else {
+        return None;
+    };
+    let (target, raw) = match ndp {
+        NdiscRepr::NeighborSolicit {
+            target_addr,
+            lladdr,
+            ..
+        }
+        | NdiscRepr::NeighborAdvert {
+            target_addr,
+            lladdr,
+            ..
+        } => (target_addr, lladdr?),
+        _ => return None,
+    };
+    let smoltcp::wire::HardwareAddress::Ethernet(mac) = raw.parse(Medium::Ethernet).ok()? else {
+        return None;
+    };
+    Some((ip.src_addr(), target, mac))
+}
+
 // A switched Ethernet segment does not send a frame back to its ingress
 // port. Route self-addressed frames to our own RX queue instead; smoltcp
-// still performs ARP, validates checksums and processes both endpoints.
-fn to_self(bytes: &[u8], mac: Option<EthernetAddress>, ip: Option<Ipv4Address>) -> bool {
+// still performs ARP or NDP, validates checksums and processes both endpoints.
+fn to_self(
+    bytes: &[u8],
+    mac: Option<EthernetAddress>,
+    ip: Option<Ipv4Address>,
+    ip6: Option<Ipv6Address>,
+) -> bool {
     let Ok(frame) = EthernetFrame::new_checked(bytes) else {
         return false;
     };
     if Some(frame.dst_addr()) == mac {
         return true;
+    }
+    if frame.ethertype() == EthernetProtocol::Ipv6 {
+        return frame.dst_addr().is_multicast()
+            && discovery(frame.payload()).is_some_and(|(_, target, _)| Some(target) == ip6);
     }
     if frame.ethertype() != EthernetProtocol::Arp {
         return false;
@@ -101,7 +157,12 @@ impl phy::TxToken for Tx<'_> {
         let result = if let Some(card) = &mut self.0.card {
             let mut packet = card.new_tx_buffer(len);
             let value = f(packet.packet_mut());
-            if to_self(packet.packet(), self.0.mac, self.0.local_ip) {
+            if to_self(
+                packet.packet(),
+                self.0.mac,
+                self.0.local_ip,
+                self.0.local_ip6,
+            ) {
                 self.0.local.push_back(packet.packet().to_vec());
             } else if card.send(packet).is_err() {
                 self.0.errors += 1;

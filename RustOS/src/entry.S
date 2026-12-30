@@ -104,3 +104,19 @@ user_trap:
     csrr a0, scause
     csrr a1, stval
     ret
+
+# HSM starts with satp=0, a0=hart ID, a1=private stack top.
+.globl secondary_entry
+.balign 4
+secondary_entry:
+    csrwi sie, 0
+    .option push
+    .option norelax
+    la gp, __global_pointer$
+    .option pop
+    mv sp, a1
+    li t0, 0x6000
+    csrs sstatus, t0
+    la t0, kernel_fault
+    csrw stvec, t0
+    tail secondary_main

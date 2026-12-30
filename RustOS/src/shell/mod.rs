@@ -1,5 +1,6 @@
 mod builtin;
 mod parse;
+mod script;
 use crate::{
     arch,
     console::{self, Line},
@@ -27,6 +28,7 @@ pub struct Shell {
     status: usize,
     last_pid: usize,
     depth: usize,
+    steps_left: usize,
 }
 pub fn run() -> ! {
     let mut sh = Shell {
@@ -37,6 +39,7 @@ pub fn run() -> ! {
         status: 0,
         last_pid: 0,
         depth: 0,
+        steps_left: 0,
     };
     sh.environment();
     println!(
@@ -96,16 +99,15 @@ impl Shell {
             .insert("USER".into(), identity::name(identity::uid()));
     }
     fn eval(&mut self, src: &str) -> Result {
-        if self.depth >= 8 || src.len() > 8192 {
+        if self.depth >= 8 || src.len() > 65536 {
             return Err("script depth or line limit exceeded".into());
         }
         self.depth += 1;
-        let res = self.sequence(src);
+        let res = script::execute(self, src);
         self.depth -= 1;
         res
     }
-    fn sequence(&mut self, src: &str) -> Result {
-        let tokens = parse::lex(src)?;
+    fn sequence(&mut self, tokens: &[Token]) -> Result {
         let mut out = String::new();
         let mut start = 0;
         let mut run = true;
@@ -201,9 +203,9 @@ impl Shell {
         if args.is_empty() {
             return Err("missing command".into());
         }
-        if let Some(body) = self.aliases.get(&args[0]) {
+        if let Some(body) = self.aliases.get(&args[0]).cloned() {
             let mut words = Vec::new();
-            for t in parse::lex(body)? {
+            for t in parse::lex(&body)? {
                 if let Word(s, _) = t {
                     words.push(parse::expand(&s, self)?)
                 } else {
@@ -285,7 +287,7 @@ impl Shell {
             self.builtin(a, input)?
         };
         if timed {
-            let _ = writeln!(result, "elapsed {} us", (arch::time() - start) / 10);
+            let _ = writeln!(result, "elapsed {} us", arch::micros(arch::time() - start));
         }
         Ok(result)
     }

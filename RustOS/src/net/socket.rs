@@ -8,7 +8,10 @@ use smoltcp::{
     phy::ChecksumCapabilities,
     socket::{dns, icmp, tcp, udp, AnySocket},
     time::Duration,
-    wire::{DnsQueryType, Icmpv4Packet, Icmpv4Repr, IpAddress, IpEndpoint, Ipv4Address},
+    wire::{
+        DnsQueryType, Icmpv4Packet, Icmpv4Repr, Icmpv6Packet, Icmpv6Repr, IpAddress, IpEndpoint,
+        IpVersion, Ipv4Address, Ipv6Address,
+    },
 };
 
 fn tcp_socket() -> tcp::Socket<'static> {
@@ -63,14 +66,23 @@ impl Link {
         result
     }
 
-    pub fn lookup(&mut self, name: &str, server: Ipv4Address) -> Result<Ipv4Address> {
-        let mut socket = dns::Socket::new(&[server.into()], vec![]);
+    pub fn lookup(
+        &mut self,
+        name: &str,
+        server: IpAddress,
+        version: IpVersion,
+    ) -> Result<IpAddress> {
+        let mut socket = dns::Socket::new(&[server], vec![]);
+        let record = match version {
+            IpVersion::Ipv4 => DnsQueryType::A,
+            IpVersion::Ipv6 => DnsQueryType::Aaaa,
+        };
         let query = socket
-            .start_query(self.iface.context(), name, DnsQueryType::A)
+            .start_query(self.iface.context(), name, record)
             .map_err(|_| "invalid DNS name")?;
         self.transact(socket, 3200, |dns| match dns.get_query_result(query) {
             Ok(list) => {
-                let Some(IpAddress::Ipv4(ip)) = list.first() else {
+                let Some(ip) = list.iter().find(|ip| ip.version() == version) else {
                     return Err("empty DNS response".into());
                 };
                 Ok(Some(*ip))
@@ -80,10 +92,14 @@ impl Link {
         })
     }
 
-    pub fn ping(&mut self, dst: Ipv4Address, count: u16) -> Result<String> {
+    pub fn ping(&mut self, dst: IpAddress, count: u16) -> Result<String> {
         let checksum = ChecksumCapabilities::default();
         let mut output = format!("PING {dst} (32 bytes)\n");
         let mut received = 0;
+        let v6_pair = match dst {
+            IpAddress::Ipv6(remote) => Some((self.iface.get_source_address_ipv6(&remote), remote)),
+            IpAddress::Ipv4(_) => None,
+        };
         let ident = self.ephemeral();
         for seq_no in 1..=count {
             let buffer =
@@ -95,36 +111,53 @@ impl Link {
             let start = millis();
             let mut payload = [0x55; 32];
             payload[..8].copy_from_slice(&start.to_be_bytes());
-            let request = Icmpv4Repr::EchoRequest {
-                ident,
-                seq_no,
-                data: &payload,
-            };
-            let bytes = socket
-                .send(request.buffer_len(), dst.into())
-                .map_err(|_| "ICMP send failed")?;
-            request.emit(&mut Icmpv4Packet::new_unchecked(bytes), &checksum);
+            if let Some((local, remote)) = v6_pair {
+                let request = Icmpv6Repr::EchoRequest {
+                    ident,
+                    seq_no,
+                    data: &payload,
+                };
+                let bytes = socket
+                    .send(request.buffer_len(), dst)
+                    .map_err(|_| "ICMPv6 send failed")?;
+                request.emit(
+                    &local,
+                    &remote,
+                    &mut Icmpv6Packet::new_unchecked(bytes),
+                    &checksum,
+                );
+            } else {
+                let request = Icmpv4Repr::EchoRequest {
+                    ident,
+                    seq_no,
+                    data: &payload,
+                };
+                let bytes = socket
+                    .send(request.buffer_len(), dst)
+                    .map_err(|_| "ICMP send failed")?;
+                request.emit(&mut Icmpv4Packet::new_unchecked(bytes), &checksum);
+            }
             let reply = self.transact(socket, 1200, |socket| {
-                if let Ok((bytes, source)) = socket.recv() {
-                    let Ok(packet) = Icmpv4Packet::new_checked(bytes) else {
-                        return Ok(None);
-                    };
-                    if let Ok(Icmpv4Repr::EchoReply {
-                        ident: id,
-                        seq_no: seq,
-                        data,
-                    }) = Icmpv4Repr::parse(&packet, &checksum)
-                    {
-                        if source == IpAddress::Ipv4(dst)
-                            && ident == id
-                            && seq == seq_no
-                            && data == payload
-                        {
-                            return Ok(Some(millis() - start));
-                        }
-                    }
+                let Ok((bytes, source)) = socket.recv() else {
+                    return Ok(None);
+                };
+                if source != dst {
+                    return Ok(None);
                 }
-                Ok(None)
+                let matched = if let Some((local, remote)) = v6_pair {
+                    Icmpv6Packet::new_checked(bytes).is_ok_and(|packet| {
+                        matches!(Icmpv6Repr::parse(&remote,&local,&packet,&checksum),
+                            Ok(Icmpv6Repr::EchoReply{ident:id,seq_no:seq,data})
+                                if id==ident && seq==seq_no && data==payload)
+                    })
+                } else {
+                    Icmpv4Packet::new_checked(bytes).is_ok_and(|packet| {
+                        matches!(Icmpv4Repr::parse(&packet,&checksum),
+                            Ok(Icmpv4Repr::EchoReply{ident:id,seq_no:seq,data})
+                                if id==ident && seq==seq_no && data==payload)
+                    })
+                };
+                Ok(matched.then(|| millis() - start))
             });
             if let Ok(elapsed) = reply {
                 received += 1;
@@ -150,7 +183,7 @@ impl Link {
 
     pub fn request(
         &mut self,
-        dst: Ipv4Address,
+        dst: IpAddress,
         port: u16,
         datagram: bool,
         data: &[u8],
@@ -158,10 +191,14 @@ impl Link {
         if port == 0 {
             return Err("invalid port".into());
         }
-        let remote = IpEndpoint::new(dst.into(), port);
+        let remote = IpEndpoint::new(dst, port);
         let local = self.ephemeral();
         if datagram {
-            if data.len() > 1472 {
+            let limit = match dst {
+                IpAddress::Ipv4(_) => 1472,
+                IpAddress::Ipv6(_) => 1452,
+            };
+            if data.len() > limit {
                 return Err("UDP payload exceeds MTU".into());
             }
             let mut s = udp_socket();
@@ -303,18 +340,26 @@ impl Link {
         }
     }
 
-    pub fn self_test(&mut self) -> Result<String> {
-        self.ping(Ipv4Address::LOCALHOST, 1)?;
+    pub fn self_test(&mut self, version: IpVersion) -> Result<String> {
+        let target = match version {
+            IpVersion::Ipv4 => IpAddress::Ipv4(Ipv4Address::LOCALHOST),
+            IpVersion::Ipv6 => IpAddress::Ipv6(Ipv6Address::LOCALHOST),
+        };
+        self.ping(target, 1)?;
         for udp in [false, true] {
             let port = self.ephemeral();
             self.listen(udp, port, true)?;
             let message = b"rustos\x00loopback\n";
-            let reply = self.request(Ipv4Address::LOCALHOST, port, udp, message);
+            let reply = self.request(target, port, udp, message);
             self.listen(udp, port, false)?;
             if reply? != message {
                 return Err("loopback payload mismatch".into());
             }
         }
-        Ok("lo: PASS ICMP TCP UDP\n".into())
+        Ok(match version {
+            IpVersion::Ipv4 => "lo: PASS ICMP TCP UDP\n",
+            IpVersion::Ipv6 => "lo: PASS ICMPv6 TCP UDP (::1)\n",
+        }
+        .into())
     }
 }

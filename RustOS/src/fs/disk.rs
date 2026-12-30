@@ -67,7 +67,10 @@ impl Tree {
     /// Reject cycles, multiple parents, dangling links and unreachable nodes
     /// before exposing data loaded from an untrusted device.
     pub(super) fn validate(&self) -> Result<()> {
-        if self.next <= ROOT || self.next > VIRTUAL || self.nodes.len() > MAX_NODES {
+        if self.next <= ROOT
+            || self.next > VIRTUAL
+            || self.nodes.range(..VIRTUAL).count() > MAX_NODES
+        {
             return Err(BROKEN.into());
         }
         let root = self.node(ROOT)?;
@@ -85,7 +88,9 @@ impl Tree {
         let mut links = 0;
         while let Some((id, depth, len)) = todo.pop() {
             for (name, &child) in self.node(id)?.dir()? {
-                links += 1;
+                // Kernel-provided files must not exhaust a previously valid
+                // image's node/link quota when the built-in app set grows.
+                links += usize::from(child < VIRTUAL);
                 if links > MAX_LINKS {
                     return Err(FULL.into());
                 }
@@ -286,8 +291,8 @@ impl Disk {
         Ok((Tree::decode(&bytes)?, len, gen))
     }
 
-    pub(super) fn commit(&mut self, tree: &Tree) -> Result<()> {
-        let payload = tree.encode(self.capacity())?;
+    pub(super) fn commit(&mut self, tree: &Tree, reserved: usize) -> Result<()> {
+        let payload = tree.encode(self.capacity().checked_sub(reserved).ok_or(FULL)?)?;
         if self.sectors > 0 {
             let target = 1 - self.active;
             let start = self.slot(target);
@@ -348,7 +353,7 @@ impl Disk {
                 }
             }
             let fresh = Tree::fresh();
-            self.commit(&fresh)?;
+            self.commit(&fresh, 0)?;
             return Ok((fresh, "initialized rustfs on /dev/vda".into()));
         }
         let generation = |i: usize| u64::from_le_bytes(headers[i][8..16].try_into().unwrap());

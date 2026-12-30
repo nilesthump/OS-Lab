@@ -12,12 +12,16 @@ mod fs;
 mod identity;
 mod manual;
 mod net;
+mod platform;
 mod process;
 mod shell;
+mod smp;
+mod swap;
 mod system;
 mod tools;
 static NIC: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
 mod devices;
+mod dynamic;
 mod memory;
 #[global_allocator]
 static HEAP: LockedHeap = LockedHeap::empty();
@@ -29,13 +33,19 @@ fn panic(info: &PanicInfo<'_>) -> ! {
 }
 
 #[no_mangle]
-extern "C" fn kmain(_: usize, _dtb: usize) -> ! {
+extern "C" fn kmain(boot: usize, dtb: usize) -> ! {
     unsafe {
         HEAP.lock().init(0x8100_0000 as *mut u8, HEAP_SIZE);
     }
-    println!("\nRustOS / OS-Lab     RV64  ·  1 hart  ·  128 MiB");
+    let board = platform::Board::detect(dtb, boot);
+    arch::set_timebase(board.timebase);
     memory::init();
-    let nic = devices::probe();
+    smp::init(boot, &board.cpus);
+    println!(
+        "\nRustOS / OS-Lab     RV64  ·  {} hart(s)  ·  128 MiB",
+        smp::count()
+    );
+    let nic = devices::probe(&board.buses);
     println!(
         "virtio-blk: {} sectors   virtio-net: {}   RTC: {}",
         devices::block_count(),

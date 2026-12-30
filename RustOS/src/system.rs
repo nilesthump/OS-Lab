@@ -6,12 +6,11 @@ pub const VERSION: &str = concat!(
     env!("CARGO_PKG_VERSION"),
     " riscv64 QEMU-virt Sv39"
 );
-pub const CPU:&str="processor : 0\nmodel     : QEMU virt\nisa       : rv64gc\nmmu       : sv39\ntimebase  : 10000000 Hz\n";
 pub const PASSWD: &str =
     "root:x:0:0:root:/root:/bin/sh\nstudent:x:1000:1000:student:/home/student:/bin/sh\n";
 pub const GROUP: &str = "root:x:0:root\nstudent:x:1000:student\n";
 pub fn boot_log() -> String {
-    format!("{}\nSBI timer 10 MHz, UART 16550, RTC, 1 CPU, 128 MiB\nSv39: kernel text RX, rodata R, data RW, stack guard\nvirtio-blk: {} sectors\n",VERSION,devices::block_count())
+    format!("{}\nSBI timer {} Hz, UART 16550, RTC, {} CPU(s), 128 MiB\nSv39: kernel text RX, rodata R, data RW, stack guard\nvirtio-blk: {} sectors\n",VERSION,arch::ticks_ms()*1000,crate::smp::count(),devices::block_count())
 }
 pub fn mem() -> String {
     let (used, total) = memory::usage();
@@ -19,7 +18,7 @@ pub fn mem() -> String {
         let heap = HEAP.lock();
         (heap.used(), heap.free())
     };
-    format!("MemTotal: 131072 KiB\nMemAvailable: {} KiB\nHeapUsed: {} KiB\nHeapFree: {} KiB\nPageSize: 4096 B\nFramesUsed: {used}\nFramesFree: {}\n",free/1024+(total-used)*4,heap/1024,free/1024,total-used)
+    format!("MemTotal: 131072 KiB\nMemAvailable: {} KiB\nHeapUsed: {} KiB\nHeapFree: {} KiB\nPageSize: 4096 B\nFramesUsed: {used}\nFramesFree: {}\n",free/1024+(total-used)*4,heap/1024,free/1024,total-used)+&crate::swap::status()
 }
 pub fn stats() -> String {
     format!(
@@ -27,12 +26,26 @@ pub fn stats() -> String {
         process::SWITCHES.load(Relaxed),
         process::TICKS.load(Relaxed),
         process::FAULTS.load(Relaxed)
+    ) + &format!(
+        "fork_shared {}\ncow_faults {}\ncow_copies {}\n",
+        memory::SHARED.load(Relaxed),
+        memory::COW.load(Relaxed),
+        memory::COPIES.load(Relaxed)
     )
 }
 pub fn devices_text() -> String {
     let mut s = String::from("char   ttyS0      16550 UART\nclock  rtc0       Goldfish RTC\n");
     if devices::block_count() > 0 {
         s.push_str("block  vda        VirtIO\n");
+    }
+    if crate::swap::available() {
+        s.push_str("block  vdb        VirtIO swap\n");
+    }
+    if devices::has_console() {
+        s.push_str("char   hvc0       VirtIO console\n");
+    }
+    if devices::has_input() {
+        s.push_str("input  keyboard0  VirtIO keyboard\n");
     }
     if crate::NIC.load(Relaxed) {
         s.push_str("net    eth0       VirtIO\n");
@@ -41,7 +54,7 @@ pub fn devices_text() -> String {
 }
 pub fn init() {
     fs::set_virtual("/proc/version", || format!("{VERSION}\n").into_bytes());
-    fs::set_virtual("/proc/cpuinfo", || CPU.as_bytes().to_vec());
+    fs::set_virtual("/proc/cpuinfo", || crate::smp::info().into_bytes());
     fs::set_virtual("/proc/meminfo", || mem().into_bytes());
     fs::set_virtual("/proc/uptime", || {
         format!("{}.{:03}\n", arch::millis() / 1000, arch::millis() % 1000).into_bytes()
@@ -57,7 +70,17 @@ pub fn init() {
     fs::set_virtual("/etc/hostname", || b"rustos\n".to_vec());
     fs::set_virtual("/etc/passwd", || PASSWD.as_bytes().to_vec());
     fs::set_virtual("/etc/group", || GROUP.as_bytes().to_vec());
+    fs::set_virtual("/proc/swaps", || crate::swap::status().into_bytes());
+    fs::set_virtual("/bin/dynhello", || {
+        include_bytes!(concat!(env!("OUT_DIR"), "/dynhello")).to_vec()
+    });
+    fs::set_virtual("/lib/liblesson.so", || {
+        include_bytes!(concat!(env!("OUT_DIR"), "/liblesson.so")).to_vec()
+    });
     for app in process::APPS {
+        if *app == "dynhello" {
+            continue;
+        }
         fs::set_virtual(&format!("/bin/{app}"), || process::ELF.to_vec());
     }
 }

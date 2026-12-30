@@ -9,8 +9,10 @@ global_asm!(include_str!("entry.S"));
 const UART: *mut u8 = 0x1000_0000 as *mut u8;
 pub fn get() -> Option<u8> {
     unsafe { (read_volatile(UART.add(5)) & 1 != 0).then(|| read_volatile(UART)) }
+        .or_else(crate::devices::key)
 }
 pub fn put(c: u8) {
+    crate::devices::mirror(c);
     unsafe {
         while read_volatile(UART.add(5)) & 32 == 0 {
             idle_hint();
@@ -41,8 +43,21 @@ pub fn time() -> u64 {
     unsafe { asm!("rdtime {}",out(reg)n,options(nostack,nomem)) };
     n
 }
+use core::sync::atomic::{AtomicU64, Ordering};
+static TICKS_PER_MS: AtomicU64 = AtomicU64::new(10000);
+pub fn set_timebase(hz: u32) {
+    if hz >= 1000 {
+        TICKS_PER_MS.store(u64::from(hz) / 1000, Ordering::Release);
+    }
+}
+pub fn ticks_ms() -> u64 {
+    TICKS_PER_MS.load(Ordering::Acquire)
+}
+pub fn micros(ticks: u64) -> u64 {
+    ticks.saturating_mul(1000) / ticks_ms()
+}
 pub fn millis() -> u64 {
-    time() / 10_000
+    time() / ticks_ms()
 }
 pub fn epoch() -> u64 {
     let rtc = 0x101000 as *const u32;
@@ -66,7 +81,7 @@ pub fn shutdown(reboot: bool) -> ! {
     }
 }
 pub fn timer(ms: u64) {
-    sbi(0x54494d45, (time() + ms * 10_000) as usize, 0);
+    sbi(0x54494d45, (time() + ms * ticks_ms()) as usize, 0);
     unsafe {
         asm!("csrs sie, {}",in(reg)32usize);
     }
